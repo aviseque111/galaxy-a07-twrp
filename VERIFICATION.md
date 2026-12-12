@@ -126,9 +126,39 @@ reset.
 
 Disabling the CRTCs therefore did not restore the panel, and the chroot
 display-takeover path can wedge the system. No further display-takeover runs
-are planned. A real recovery boots with the bootloader/kernel panel power-on
-sequence and with no Android composer to tear the OVL down first; that path
-can only be tested by flashing.
+are planned without a specific fix to the panel enable sequence. A real
+recovery boots with the bootloader/kernel panel power-on sequence and with no
+Android composer to tear the OVL down first; that path can only be tested by
+flashing.
+
+## Repeat after a clean boot (00:11 run): UI proof, panel still blank
+
+After the watchdog reset a clean boot was used for one more chroot run at the
+user's request. TWRP started at 00:11:25, reached `main2`, the synthetic tap
+opened `settings`, and the power+volume-down chord saved a 720x1600 screenshot
+of the Settings page (SHA-256
+`65e378cb10cd776eeffe5b6211331dfd4e311cc2d3ec9526fe7dec33f505a9a2`). The panel
+stayed black; the phone gave TWRP's haptic feedback on touch while the UI was
+live.
+
+The previous boot's kernel log explains the gap: there is no `lcm_enable` or
+`lcm_prepare` during the TWRP run. The only LCM power lines are
+`lcm_disable`/`lcm_unprepare` at shutdown. TWRP's `drmModeSetCrtc` therefore
+did not execute the MTK panel enable sequence, even though `card0-DSI-1`
+reported connected/enabled/On and backlight 255. This is the panel-handoff
+failure, not a renderer failure.
+
+A watchdog cleanly rebooted the phone at 00:15:23; temporary root was lost and
+regained. Android recovered; no partition was written. The TWRP image's
+kernel, DTB and recovery_dtbo are byte-identical to the stock recovery image;
+the cmdline differs only by `buildvariant=eng`. The image's display hardware
+description is stock. The open question is TWRP's cold-boot panel enable, not
+the kernel/DTB.
+
+Until the panel enable is proven, this image is not ready to flash on a device
+the user depends on. The next test is to force the DSI connector's DPMS off/on
+after TWRP starts through a duplicated DRM master fd and look for
+`lcm_enable`; the logs are in `test-logs4`.
 
 ## What this proves
 
