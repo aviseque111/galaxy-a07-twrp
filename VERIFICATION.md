@@ -189,3 +189,72 @@ The 21:31 and 22:50 runs restored the Android display stack
 with no reboot. The 23:26 run did not: the phone hard-rebooted on the
 watchdog about five minutes after cleanup. Nothing was written to flash in
 any run.
+
+## 01:10 panel enable and the remaining text artifact (Dec 13)
+
+A later run at 01:10 finally lit the panel. TWRP reached the main menu and
+accepted touch, and the power+volume-down chord saved clean 720x1600
+screenshots:
+
+- `Screenshot_2026-12-12-13-10-24.png` (main menu)
+- `Screenshot_2026-12-12-13-10-30.png` (time zone / settings)
+
+The panel required a full sequence, now implemented in `dpms_shim.c`:
+connector DPMS OFF/ON, a legacy `drmModeSetCrtc(fb=0)` disable followed by a
+`SetCrtc(fb)` enable, a final DPMS ON, and a real backlight `0 -> 255`
+transition. The CPU screenshots are clean, but the physical panel showed
+distorted text.
+
+### What was ruled out
+
+- Raw scanout of the clean screenshot through nine configurations
+  (ARGB8888/ABGR8888/XRGB8888/XBGR8888/RGB565, pitch 2880/2944, width
+  720/736) was readable in **all nine** at 60 Hz. Config 0 (ARGB8888,
+  720x1600, pitch 2880, the exact TWRP format) was also readable at 90 Hz.
+- Forcing TWRP's mode to 60 Hz through the shim did not remove the
+  distortion; the shim log confirms the rewrite (`vt=2904`, 60 Hz).
+- Replacing `drmModePageFlip` with `drmModeSetCrtc` removed the speaker
+  buzzing and kept TWRP visible, but the text stayed distorted.
+- Four earlier sample types (A-D) and the E-series overlay rectangles did
+  not match. The user then described the artifact as a mixture of H3/H4/H5:
+  half of a word loses its fill and keeps only a faint outline, the same
+  happens on the other axis, and the clean word is faintly visible
+  underneath -- but much more severe than those reference samples.
+
+### Current hypothesis: the alpha byte
+
+TWRP renders into `DRM_FORMAT_ARGB8888` (`GGL_PIXEL_FORMAT_RGBA_8888`).
+`gr_clear()` fills black with alpha 0, and the TTF text path does not
+guarantee alpha 255 in glyph interiors. The CPU screenshot path
+(`gr_save_screenshot`) drops alpha, so it always looks clean. If the MTK
+primary plane composites the framebuffer with straight alpha, glyph
+interiors become transparent, antialiased rims remain faintly visible, and
+anything underneath (a stale plane or the previous frame) ghosts through.
+That is exactly the H3/H4/H5 combination.
+
+Two non-flashing tests are prepared:
+
+- `dpms_shim_xrgb.so` rewrites `DRM_FORMAT_ARGB8888` to
+  `DRM_FORMAT_XRGB8888` in both `drmModeAddFB2` and the
+  `DRM_IOCTL_MODE_ADDFB2` request, so the plane ignores the alpha byte.
+  The memory layout and colours are unchanged. XRGB8888 was already one of
+  the clean 60 Hz scanout configurations.
+- `a07_alpha_shot.py` freezes the recovery process, reads both
+  `/dev/dri/card0` dumb-buffer mappings from `/proc/<pid>/mem` **with alpha
+  intact**, and writes RGB, alpha, straight-alpha and premultiplied
+  previews plus statistics for bright and dark pixels. This distinguishes
+  alpha corruption from stale/cache-corrupted RGB in one capture.
+
+At the time of writing the phone was on Android with the bootloader still
+locked, no partitions written, and temporary root lost after the watchdog
+reboot. The next run needs root re-enabled, then:
+
+```
+sh /data/user/0/ai.antigem/files/usr/tmp/a07_show_twrp_dpms.sh
+```
+
+The harness now deploys the XRGB shim and captures the two buffers at
+t=5 s. A readable panel with clean RGB in the capture confirms the alpha
+cause; a still-distorted panel with clean RGB and alpha 0 in text interiors
+confirms it from the other side.
+

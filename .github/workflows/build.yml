@@ -61,6 +61,32 @@ jobs:
           repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
           df -h /
 
+      - name: Patch minuitwrp DRM alpha and flip flush
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("twrp/bootable/recovery/minuitwrp/graphics_drm.cpp")
+          s = p.read_text()
+          old = "format = DRM_FORMAT_ARGB8888;"
+          assert s.count(old) == 1, "ARGB assignment count: %d" % s.count(old)
+          s = s.replace(old, "format = DRM_FORMAT_XRGB8888;")
+          oldp = 'printf("setting DRM_FORMAT_ARGB8888 and GGL_PIXEL_FORMAT_RGBA_8888\\n");'
+          assert s.count(oldp) == 1, "format printf count: %d" % s.count(oldp)
+          s = s.replace(oldp,
+              'printf("setting DRM_FORMAT_XRGB8888 and GGL_PIXEL_FORMAT_RGBA_8888\\n");')
+          anchor = ("    memcpy(drm_surfaces[current_buffer]->base.data,\n"
+                    "            draw_buf->data, draw_buf->height * draw_buf->row_bytes);\n")
+          assert s.count(anchor) == 1, "flip memcpy count: %d" % s.count(anchor)
+          s = s.replace(anchor, anchor +
+              "    msync(drm_surfaces[current_buffer]->base.data,\n"
+              "          drm_surfaces[current_buffer]->base.height *\n"
+              "          drm_surfaces[current_buffer]->base.row_bytes, MS_SYNC);\n")
+          p.write_text(s)
+          print("patched", p)
+          PY
+          grep -n -E "DRM_FORMAT_XRGB8888|msync" \
+            "$GITHUB_WORKSPACE/twrp/bootable/recovery/minuitwrp/graphics_drm.cpp"
+
       - name: Add device tree
         run: |
           mkdir -p "$GITHUB_WORKSPACE/twrp/device/samsung"
