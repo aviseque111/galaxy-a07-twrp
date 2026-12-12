@@ -98,6 +98,38 @@ chord at t=45 did not fire either. Touch delivery in the chroot after the
 first screenshot is not reproducible; the 21:31 run above remains the touch
 proof.
 
+## CRTC re-init attempt: negative result and watchdog reset (23:26 run)
+
+A further attempt tried to bring the panel back by disabling every CRTC from a
+small helper before TWRP started. The helper disabled crtc 67, 99 and 107
+successfully (`disable = 0`). TWRP then took DRM master as before: plane-0
+stayed on crtc-0 with a 720x1600 ARGB8888 framebuffer at pitch 2880
+(framebuffer 109, later 108), `card0-DSI-1` stayed On and backlight stayed
+255.
+
+The panel stayed black. The power+volume-down chord at t=40 reloaded
+the main page but saved no screenshot, and the synthetic Settings tap did not
+register (`TOUCH_TEST=no_settings_page`).
+
+About five minutes after cleanup, at 23:33, the phone hard-rebooted. The
+previous boot's `/proc/last_kmsg` (copied to the on-device `test-logs3` log
+set as `last_kmsg.txt`) ends at uptime 4616.9 s in an aee_hangdet/kwdt task
+dump; that boot had itself started after an earlier watchdog reset
+(`exp_type 0x2`, `wdt_status 0x2`).
+There is no kernel oops or BUG from recovery or its DRM client in either
+boot. The run's dmesg does show an M4U/IOMMU translation fault on
+`L1_OVL_2L_RDMA0` at 23:27:58, while the Android composer is being restarted
+during cleanup; the same fault class appeared in the 22:50 run without a
+hang. The exact trigger of the final watchdog is not recorded, but the
+sequence is: composer restart, M4U fault, system hang, hardware watchdog
+reset.
+
+Disabling the CRTCs therefore did not restore the panel, and the chroot
+display-takeover path can wedge the system. No further display-takeover runs
+are planned. A real recovery boots with the bootloader/kernel panel power-on
+sequence and with no Android composer to tear the OVL down first; that path
+can only be tested by flashing.
+
 ## What this proves
 
 - The recovery binary and `libminuitwrp.so` from this build execute on the
@@ -122,6 +154,8 @@ not include `/dev/ashmem`; the kernel has `CONFIG_ASHMEM=y` and the real
 ramdisk's `ueventd.rc` creates that node at boot. The rerun with the node
 added passed.
 
-After each run the Android display stack was restored (`surfaceflinger` and
-`vendor.hwcomposer-2-3` running, SELinux enforcing) with no reboot and no
-change to flash.
+The 21:31 and 22:50 runs restored the Android display stack
+(`surfaceflinger` and `vendor.hwcomposer-2-3` running, SELinux enforcing)
+with no reboot. The 23:26 run did not: the phone hard-rebooted on the
+watchdog about five minutes after cleanup. Nothing was written to flash in
+any run.
