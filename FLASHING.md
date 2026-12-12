@@ -14,8 +14,8 @@ module set packed into the recovery ramdisk.
 
 | File | Contents | When to use |
 |---|---|---|
-| `A075-twrp.tar` | `recovery.img` only | Try this first |
-| `A075-twrp-vbmeta.tar` | `recovery.img` + verification-disabled `vbmeta.img` | Use if the recovery-only tar will not boot / Odin reports a verification failure |
+| `A075-twrp-vbmeta.tar` | `recovery.img` + verification-disabled `vbmeta.img` | **Recommended first flash** — Samsung needs verification disabled to boot a test-key-signed recovery |
+| `A075-twrp.tar` | `recovery.img` only | Use if Odin rejects the vbmeta entry, or if verification is already disabled |
 | `A075-twrp-recovery.img` | raw recovery image | TWRP "Install Image" or `dd` fallback |
 | `A075-stock-recovery.tar` | stock `recovery.img` | Emergency fallback |
 | `A075-stock-vbmeta.tar` | stock `vbmeta.img` | Restore stock verification before relocking / troubleshooting |
@@ -80,9 +80,12 @@ bootloader warning is shown at every boot).
 1. Open Odin as administrator.
 2. In **Options**, untick **Auto Reboot** (so the phone stays in Download mode
    after flashing). Leave **F. Reset Time** ticked.
-3. Click **AP**, select `A075-twrp.tar`.
+3. Click **AP**, select **`A075-twrp-vbmeta.tar`** (recommended). This flashes
+   TWRP together with a verification-disabled vbmeta. Samsung needs that to
+   boot a recovery signed with the AVB test key.
 4. Wait until Odin says `Added!!`, then click **Start**.
-5. Wait for `PASS!`. If Odin fails, see Troubleshooting below.
+5. Wait for `PASS!`. If Odin rejects the `vbmeta` entry, flash
+   `A075-twrp.tar` instead. If it fails for another reason, see Troubleshooting.
 
 ## 4. Boot straight into TWRP
 
@@ -95,8 +98,9 @@ bootloader warning is shown at every boot).
    units that restores the stock recovery.
 
 If TWRP does not appear and the phone boots Android instead, repeat step 3.
-If it still will not boot TWRP, flash `A075-twrp-vbmeta.tar` instead (step 3)
-and repeat.
+If you flashed the recovery-only tar and it still will not boot, flash
+`A075-twrp-vbmeta.tar` and repeat. If the vbmeta tar also will not boot, stop
+and report the exact screen/Odin message instead of trying other images.
 
 ## 5. First TWRP setup
 

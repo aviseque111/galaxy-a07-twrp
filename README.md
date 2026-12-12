@@ -34,9 +34,10 @@ Artifacts:
 
 1. Enable **OEM unlocking** in Developer options, then unlock the bootloader in
    download mode. This wipes the phone and trips Knox.
-2. Flash `A075-twrp.tar` in Odin's **AP** slot with **Auto Reboot** disabled.
-   If the recovery-only tar will not boot, use `A075-twrp-vbmeta.tar`, which
-   also flashes a verification-disabled vbmeta.
+2. Flash **`A075-twrp-vbmeta.tar`** in Odin's **AP** slot with **Auto Reboot**
+   disabled. It includes a verification-disabled vbmeta, which Samsung needs to
+   boot a test-key-signed recovery. If Odin rejects the vbmeta entry, flash the
+   recovery-only `A075-twrp.tar` instead.
 3. Boot straight to recovery (do not let Android boot first).
 4. Format Data (the stock data partition is encrypted), then run
    `multidisabler` twice from the TWRP terminal and reboot.
