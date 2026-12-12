@@ -8,12 +8,16 @@ minimal manifest and the community device tree by **physwizz**.
 
 - Device tree: [physwizz/A075-TWRP-11-a07-dt](https://github.com/physwizz/A075-TWRP-11-a07-dt) at commit `7ba494a`
   (Apache-2.0, kernel GPL-2.0 source: [physwizz kernel repos](https://github.com/physwizz?tab=repositories))
-- Prebuilt kernel: `5.10.233-android12-9`, built by physwizz for TWRP
+- Kernel: stock A075FXXU1AYG6 boot kernel (`5.10.233-android12-9-31702120`),
+  SHA-256 `61db59980f5a287195710052ea6b0aeadef16bb91914663f3d536a0406f0b9e3`
 - Build base: `minimal-manifest-twrp/platform_manifest_twrp_aosp`, branch `twrp-11`
 - Output: `recovery.img` packed as `A075-twrp.tar` for Odin (AP slot)
 
-The device tree is the same one used for the public A075 TWRP test build released
-in September 2025; the kernel hash matches that release.
+The kernel and DTB are the stock A075FXXU1AYG6 binaries from the device tree
+prebuilts; the kernel hash is byte-identical to the live stock boot image. The
+recovery ramdisk carries the stock vendor_boot module set plus `chipone.ko` and
+`touch_common.ko` extracted from the live `/vendor_dlkm`, so display and touch
+work in recovery.
 
 ## Build
 
@@ -31,8 +35,14 @@ Artifacts:
 1. Enable **OEM unlocking** in Developer options, then unlock the bootloader in
    download mode. This wipes the phone and trips Knox.
 2. Flash `A075-twrp.tar` in Odin's **AP** slot with **Auto Reboot** disabled.
+   If the recovery-only tar will not boot, use `A075-twrp-vbmeta.tar`, which
+   also flashes a verification-disabled vbmeta.
 3. Boot straight to recovery (do not let Android boot first).
-4. Format Data (the stock data partition is encrypted), then reboot.
+4. Format Data (the stock data partition is encrypted), then run
+   `multidisabler` twice from the TWRP terminal and reboot.
+
+See [FLASHING.md](FLASHING.md) for the full step-by-step guide, fallbacks and
+troubleshooting.
 
 ## Warning
 
