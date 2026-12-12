@@ -45,6 +45,14 @@ Artifacts:
 See [FLASHING.md](FLASHING.md) for the full step-by-step guide, fallbacks and
 troubleshooting.
 
+## Verification
+
+[VERIFICATION.md](VERIFICATION.md) documents the on-device chroot test of this
+exact ramdisk on the stock kernel: TWRP reached its main menu over DRM and an
+injected touch on `chipone-tddi` opened the Settings page. Bootloader/AVB
+acceptance and the real cold-boot init handoff still require an Odin flash, so
+the bootloader remains the only untested component.
+
 ## Warning
 
 Unlocking the bootloader permanently trips Knox: Samsung Wallet/Pay, Secure
