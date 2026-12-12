@@ -49,9 +49,12 @@ troubleshooting.
 
 [VERIFICATION.md](VERIFICATION.md) documents the on-device chroot test of this
 exact ramdisk on the stock kernel: TWRP reached its main menu over DRM and an
-injected touch on `chipone-tddi` opened the Settings page. Bootloader/AVB
-acceptance and the real cold-boot init handoff still require an Odin flash, so
-the bootloader remains the only untested component.
+injected touch on `chipone-tddi` opened the Settings page. TWRP's built-in
+screenshot saved the rendered 720x1600 menu (`docs/twrp-main-menu.png`), so the
+UI itself is proven; the black panel seen in the chroot is a display-handoff
+artifact, explained there. Bootloader/AVB acceptance and the real cold-boot
+init handoff still require an Odin flash, so the bootloader remains the only
+untested component.
 
 ## Warning
 

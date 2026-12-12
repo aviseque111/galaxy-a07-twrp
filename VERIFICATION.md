@@ -58,6 +58,46 @@ I:Set page: 'settings'
 The process stayed alive for the full 20 s observation window and was killed
 by the harness. No crash, no segfault, no DRM/input error in dmesg.
 
+## Render proof and chroot display limit (22:50 run)
+
+TWRP's own screenshot action (power+volume-down, the normal TWRP key chord)
+saved a 720x1600 PNG of the main menu: `docs/twrp-main-menu.png`
+(SHA-256 `e158e234d74ac63c8955f6c9fd8a1ef77a59cb4f7265a69287779bdaeb33a65a`).
+The UI is correctly rendered: theme, buttons, version, battery and CPU
+readouts are clean; there is no distorted text in the draw buffer.
+
+While that screenshot was taken, the live DRM state showed:
+
+- `recovery` as the only DRM client and DRM master;
+- two 720x1600 ARGB8888 framebuffers (pitch 2880) owned by `recovery`, with
+  the active one at framebuffer refcount 2;
+- `card0-DSI-1` `connected` / `enabled` / `On`;
+- backlight 255.
+
+The physical panel still stayed black. It came back only when Android's
+composer restarted. Stopping and restarting `surfaceflinger` /
+`vendor.hwcomposer-2-3` also caused an Android userspace restart (the
+"Powered by Android" boot animation). The kernel did **not** reboot: the boot
+ID stayed `68a6a22c-8f2b-45f9-951f-1265a776acc9` and uptime continued.
+
+This is a limitation of the chroot handoff, not of TWRP's renderer. The
+composer had already powered down or reprogrammed the panel/OVL, and a
+minimal recovery DRM client does not replay the full MTK panel power-on
+sequence. A real recovery boots with a clean display state before Android's
+composer exists.
+
+A separate check created two dumb buffers on the live card0 and mapped them
+while Android kept running. Their `MAP_DUMB` offsets were `0x100000000` and
+`0x100465000`, and the mappings did not alias. TWRP's two surfaces are
+therefore distinct; the black panel is not a double-buffer aliasing bug.
+
+In the 60 s run the key chord was injected at t=15 and TWRP saved the PNG one
+second later, so the input path was live. The synthetic taps sent later in
+that same run (t=35 and t=50) did not open Settings, and a second screenshot
+chord at t=45 did not fire either. Touch delivery in the chroot after the
+first screenshot is not reproducible; the 21:31 run above remains the touch
+proof.
+
 ## What this proves
 
 - The recovery binary and `libminuitwrp.so` from this build execute on the
