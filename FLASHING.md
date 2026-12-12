@@ -16,14 +16,21 @@ module set packed into the recovery ramdisk.
 |---|---|---|
 | `A075-twrp.tar` | `recovery.img` only | Try this first |
 | `A075-twrp-vbmeta.tar` | `recovery.img` + verification-disabled `vbmeta.img` | Use if the recovery-only tar will not boot / Odin reports a verification failure |
+| `A075-twrp-recovery.img` | raw recovery image | TWRP "Install Image" or `dd` fallback |
 | `A075-stock-recovery.tar` | stock `recovery.img` | Emergency fallback |
 | `A075-stock-vbmeta.tar` | stock `vbmeta.img` | Restore stock verification before relocking / troubleshooting |
 
-All are Odin **AP**-slot tars. Keep the stock tars on the PC as well.
+All tars are Odin **AP**-slot packages. Keep the stock tars on the PC as well.
 
-### Checksums
+### Checksums (SHA-256)
 
-Filled in after the build finishes — see the `*.sha256` files next to the tars.
+```
+aadce44640c62756c3d2897a38509c21131bf5c746cbd5dae5639225b88485e7  A075-twrp.tar
+0ea48b10fc5cdd2a74a221daaf87969741e430e19d40faaa0183919068f8e1f2  A075-twrp-vbmeta.tar
+0319fc17428161b1214f3959a90cb98d44fd54b0150ec974e120491c2fc37951  A075-twrp-recovery.img
+e159276d93e18b65f9ff68f1fa97546bc4127a80bb913e9586fa04304b92674f  A075-stock-recovery.tar
+eb481fbeb0143955bf62ea93413e46f98d004cd2f10ad2280cb8a36acc13764c  A075-stock-vbmeta.tar
+```
 
 ---
 
