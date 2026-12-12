@@ -1,0 +1,96 @@
+name: Build TWRP for Galaxy A07
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: twrp-a07
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out build repo
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32z1-dev libelf-dev liblz4-tool \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          for p in lib32ncurses-dev lib32readline-dev libsdl1.2-dev; do
+            sudo apt-get install -y --no-install-recommends "$p" || echo "optional package not available: $p"
+          done
+
+      - name: Add swap space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 8
+
+      - name: Install repo tool
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Sync TWRP 11 source
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/twrp"
+          cd "$GITHUB_WORKSPACE/twrp"
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
+          df -h /
+
+      - name: Add device tree
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/twrp/device/samsung"
+          cp -a "$GITHUB_WORKSPACE/device/samsung/a07" "$GITHUB_WORKSPACE/twrp/device/samsung/a07"
+
+      - name: Build recovery
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp"
+          source build/envsetup.sh
+          export ALLOW_MISSING_DEPENDENCIES=true
+          lunch twrp_a07-eng
+          mka recoveryimage -j4
+          ls -lh out/target/product/a07/recovery.img
+
+      - name: Package for Odin
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp/out/target/product/a07"
+          cp recovery.img A075-twrp-recovery.img
+          tar -cf A075-twrp.tar recovery.img
+          md5sum recovery.img > recovery.img.md5
+          sha256sum recovery.img > recovery.img.sha256
+          ls -lh A075-twrp.tar A075-twrp-recovery.img
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: A075-twrp-${{ github.run_number }}
+          path: |
+            twrp/out/target/product/a07/A075-twrp.tar
+            twrp/out/target/product/a07/A075-twrp-recovery.img
+            twrp/out/target/product/a07/recovery.img.md5
+            twrp/out/target/product/a07/recovery.img.sha256
+          if-no-files-found: error
