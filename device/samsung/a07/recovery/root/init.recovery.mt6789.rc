@@ -1,5 +1,11 @@
 import /init.recovery.project.rc
 
+# Load display/touch kernel modules packed in the recovery ramdisk.
+# init's own module loader may already have loaded the stock list, so
+# the script ignores "already loaded" errors.
+on fs
+    exec -- /system/bin/sh /load_modules.sh
+
 on init
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc"
