@@ -22,12 +22,19 @@ module set packed into the recovery ramdisk.
 
 All tars are Odin **AP**-slot packages. Keep the stock tars on the PC as well.
 
+The current build scans out as **XRGB8888** instead of ARGB8888. This is the
+display fix validated on the live panel: the old ARGB buffer had alpha 0 in
+glyph interiors, which the MTK plane composited as transparency (outline-only,
+half-word text). XRGB ignores the alpha byte, so the image is identical to the
+clean TWRP screenshots. Only the recovery image changed; the stock kernels,
+dtb and vbmeta layout are the same.
+
 ### Checksums (SHA-256)
 
 ```
-aadce44640c62756c3d2897a38509c21131bf5c746cbd5dae5639225b88485e7  A075-twrp.tar
-0ea48b10fc5cdd2a74a221daaf87969741e430e19d40faaa0183919068f8e1f2  A075-twrp-vbmeta.tar
-0319fc17428161b1214f3959a90cb98d44fd54b0150ec974e120491c2fc37951  A075-twrp-recovery.img
+ce123619d8673c4a1cb05152f6b73b8af698f2b2542d6ebf9604235b7671a752  A075-twrp.tar
+cd659aa59d6c8a44cc273b16c6a907983ae63cf5ac35f5d27e862eb5b3f160b5  A075-twrp-vbmeta.tar
+fdaaa894e0e0b826ba15acda809af83ef2d539c312957e6f8ff8e5dc5f0cb4ce  A075-twrp-recovery.img
 e159276d93e18b65f9ff68f1fa97546bc4127a80bb913e9586fa04304b92674f  A075-stock-recovery.tar
 eb481fbeb0143955bf62ea93413e46f98d004cd2f10ad2280cb8a36acc13764c  A075-stock-vbmeta.tar
 ```

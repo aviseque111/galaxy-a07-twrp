@@ -48,13 +48,16 @@ troubleshooting.
 ## Verification
 
 [VERIFICATION.md](VERIFICATION.md) documents the on-device chroot test of this
-exact ramdisk on the stock kernel: TWRP reached its main menu over DRM and an
-injected touch on `chipone-tddi` opened the Settings page. TWRP's built-in
-screenshot saved the rendered 720x1600 menu (`docs/twrp-main-menu.png`), so the
-UI itself is proven; the black panel seen in the chroot is a display-handoff
-artifact, explained there. Bootloader/AVB acceptance and the real cold-boot
-init handoff still require an Odin flash, so the bootloader remains the only
-untested component.
+exact ramdisk on the stock kernel: TWRP reached its main menu over DRM, an
+injected touch on `chipone-tddi` opened the Settings page, and the physical
+panel was lit. The last text artifact (half-word, outline-only glyphs) was
+traced to the ARGB8888 alpha byte: TWRP clears the background with alpha 0,
+and the MTK plane composited it as transparency, while TWRP's screenshot path
+dropped alpha and always looked clean. The final build scans out **XRGB8888**
+(same memory layout, alpha ignored) and was confirmed clean on the panel using
+the CI-built `libminuitwrp.so`. Bootloader/AVB acceptance, the real cold-boot
+init handoff, decryption and MTP still require an Odin flash, so those remain
+the only untested parts.
 
 ## Warning
 

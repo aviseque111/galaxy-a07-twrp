@@ -258,3 +258,61 @@ t=5 s. A readable panel with clean RGB in the capture confirms the alpha
 cause; a still-distorted panel with clean RGB and alpha 0 in text interiors
 confirms it from the other side.
 
+
+## Resolution: the ARGB alpha byte (Dec 13, 07:54 and 07:59)
+
+The alpha hypothesis was correct. Two runs proved it:
+
+- **07:54** — the chroot used the previous `libminuitwrp.so` plus
+  `dpms_shim_xrgb.so`, which rewrites `DRM_FORMAT_ARGB8888` to
+  `DRM_FORMAT_XRGB8888` in `drmModeAddFB2`/`ADDFB2`. The user confirmed the
+  panel text distortion was **completely gone**.
+- **07:59** — the chroot was switched to the exact CI-built
+  `libminuitwrp.so` from run `49028363792` (SHA-256
+  `d3e1881f5e6670116de0d857d4aaff6620a545a42401a97b69d3cd8982ae9be7`,
+  containing `setting DRM_FORMAT_XRGB8888`) and to a plain panel-enable shim
+  that does **not** rewrite the format. The panel was again clean. This
+  proves the flashable image, not just the shim workaround.
+
+The mechanism is now certain: TWRP's `RECOVERY_BGRA` path allocates
+`DRM_FORMAT_ARGB8888`, `gr_clear()` leaves the black background at alpha 0,
+and the MTK primary plane composites the buffer as straight alpha. Glyph
+interiors became transparent, their antialiased rims stayed faintly white,
+and the previous contents showed through. `gr_save_screenshot()` writes
+`PNG_COLOR_TYPE_RGB` and discards alpha, which is why every screenshot was
+clean while the panel was not. XRGB8888 keeps the identical memory layout and
+colours but makes the plane ignore the alpha byte. The CI build also adds an
+`msync` before the flip; on these device mappings `msync` returns `EINVAL`
+(VM_IO/VM_PFNMAP) and is not part of the fix.
+
+### Capture limitation
+
+`a07_alpha_shot.py` could not read the dumb buffers through
+`/proc/<pid>/mem`: both mappings are device mappings, and the read fails with
+`EIO`. A future capture must dump the buffer from inside the recovery process
+(e.g. from the preload shim at flip time), not from `/proc`. The visual result
+made that unnecessary for this fix.
+
+### Haptics note
+
+The 07:59 harness still injected a synthetic tap at (528,1000), which landed
+on **Reboot**, and then sent the power/volume-down screenshot chord. TWRP
+vibrates for every button press and page action, so the page changes produced
+a burst of haptics. It is only the vibration motor, not a hardware fault, and
+the motor was off after the reboot (`duration=0`, `activate=0`). The harness
+now uses `dpms_shim_safe.so`, which no-ops TWRP's `vibrate()` symbol, and no
+longer injects any touch or key events.
+
+### Final artifacts
+
+The validated payload is the GitHub Actions artifact from run `49028363792`:
+
+```
+fdaaa894e0e0b826ba15acda809af83ef2d539c312957e6f8ff8e5dc5f0cb4ce  A075-twrp-recovery.img
+ce123619d8673c4a1cb05152f6b73b8af698f2b2542d6ebf9604235b7671a752  A075-twrp.tar
+cd659aa59d6c8a44cc273b16c6a907983ae63cf5ac35f5d27e862eb5b3f160b5  A075-twrp-vbmeta.tar
+```
+
+The bootloader remained locked and no partition was written during any of
+these tests. AVB acceptance, the cold-boot init handoff, decryption and MTP
+still need the Odin flash.
