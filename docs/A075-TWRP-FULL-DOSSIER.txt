@@ -2,7 +2,7 @@ SAMSUNG GALAXY A07 (SM-A075F) -- TWRP RECOVERY BUILD 10
 COMPLETE TECHNICAL DOSSIER FOR INDEPENDENT REVIEW
 ==============================================================================
 
-Generated: 2026-12-13 14:53:36 UTC
+Generated: 2026-12-13 14:54:55 UTC
 Purpose: give another AI model every fact needed to review this TWRP build
 without uploading the 80 MiB recovery image or the Odin tar files.
 Device: SM-A075F / A075FXXU1AYG6 / binary 1 / MT6789
@@ -293,9 +293,9 @@ Final folder: `/storage/emulated/0/Download/A075-TWRP-FINAL/`
 | `A075-twrp-vbmeta-magisk.tar` | 83,957,760 | `8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab` |
 | `A075-twrp-vbmeta.tar` | 83,953,664 | `a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07` |
 | `A075-twrp.tar` | 83,896,320 | `2a160adc17c2288222bd1fe09ce2188a074a7866bd611460b623116979b7ac4a` |
-| `BUILD-INFO.txt` | 597 | `98dfadfe29430895f2342abd28f557c42603f45a575339d25a4f9a0605f5b36d` |
+| `BUILD-INFO.txt` | 667 | `4c0c0eaa8e7146098b70596adefc1b177074fde3495fb0acd3ba3447c3d3ae7c` |
 | `FLASHING.md` | 16,117 | `9592c6039baf062cab7975abd05dee7670fc1439beb45761a2d13d831806670e` |
-| `SHA256SUMS.txt` | 1,117 | `03a08c55bce0ed542ea3436ad81b5912c8cfc901c9177acb6edd55aca09653d0` |
+| `SHA256SUMS.txt` | 1,117 | `123dd0abc9262c799297a606c40ece5ed54a1599ca05588cc6bfa26d040e4fca` |
 | `VERIFICATION.md` | 21,913 | `6639dbdf0893bad51a9fe5c69f3d562875456b22b288614c5d7954121f937f91` |
 | `vbmeta_disabled.img` | 65,536 | `44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2` |
 | `vbmeta_magisk.img` | 65,536 | `20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b` |
@@ -317,7 +317,7 @@ eb481fbeb0143955bf62ea93413e46f98d004cd2f10ad2280cb8a36acc13764c  A075-stock-vbm
 44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img
 9592c6039baf062cab7975abd05dee7670fc1439beb45761a2d13d831806670e  FLASHING.md
 6639dbdf0893bad51a9fe5c69f3d562875456b22b288614c5d7954121f937f91  VERIFICATION.md
-98dfadfe29430895f2342abd28f557c42603f45a575339d25a4f9a0605f5b36d  BUILD-INFO.txt
+4c0c0eaa8e7146098b70596adefc1b177074fde3495fb0acd3ba3447c3d3ae7c  BUILD-INFO.txt
 ```
 
 
@@ -9383,9 +9383,9 @@ CI run: 10
 Head commit: 3038888
 Packaged (UTC): 2026-12-13 06:16:23
 Added flags-3 variant (UTC): 2026-12-13 18:00
-Primary Odin package: A075-twrp-vbmeta-magisk.tar (stock vbmeta, AVB flags 3)
-Primary SHA-256: 8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab
-Fallback Odin package: A075-twrp-vbmeta.tar (test-key vbmeta, AVB flags 2)
+Flags-3 Odin package: A075-twrp-vbmeta-magisk.tar (stock vbmeta, AVB flags 3; Route A experiment, Route B first flash)
+Flags-3 SHA-256: 8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab
+Flags-2 Odin package: A075-twrp-vbmeta.tar (test-key vbmeta, AVB flags 2; unlocked-bootloader fallback)
 Fallback SHA-256: a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07
 Raw flags-3 vbmeta: vbmeta_magisk.img
 Raw flags-3 SHA-256: 20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b

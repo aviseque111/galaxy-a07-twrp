@@ -90,7 +90,7 @@ kernel module with hash and load order, the fstab/init configuration, the AVB
 and vbmeta structures, the source patches, the test record, the Route A /
 Route B flashing analysis, and the response to the external audit. The three
 small vbmeta images are embedded in full base64. SHA-256:
-`2f4cde424d7fe5a2d7464ddfb5fcc15a9281f71a7972427073e5343035303176`.
+`67d523d7019a446694ad8f87f875be09a8bbd7721b0bb1e34cd3d1a50be5f686`.
 
 ## Warning
 
