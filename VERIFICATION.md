@@ -303,16 +303,61 @@ the motor was off after the reboot (`duration=0`, `activate=0`). The harness
 now uses `dpms_shim_safe.so`, which no-ops TWRP's `vibrate()` symbol, and no
 longer injects any touch or key events.
 
+## Build 10 final audit and live-panel check (Dec 13)
+
+CI run `49072180299` (head `3038888`) produced artifact `A075-twrp-10`. Before
+packaging, the artifact was unpacked and checked:
+
+- boot header v2, product name `SRPYC25B001`, kernel load `0x40000000`,
+  ramdisk load `0x66f00000`, tags and DTB load `0x47c80000`;
+- kernel, DTB and recovery DTBO byte-identical to the stock recovery image;
+- 214 modules in `/lib/modules`, 214 unique entries in `modules.load.recovery`,
+  214 entries in `modules.dep`, dependency order valid, and every listed module
+  present;
+- `modules.alias` and `modules.softdep` byte-identical to stock, and the seven
+  previously missing modules (`mediatek-cpufreq-hw`, `mtk-dvfsrc-devfreq`,
+  `mtk-dvfsrc-helper`, `mtk-swpm-perf-arm-pmu`, `mtk_slbc`, `tzdev`,
+  `vcp_status`) byte-identical to stock;
+- malformed `/# sdcard` entry gone; `/product_image` now has
+  `backup=0;flashimg=1;display="Product Image"`; `recovery.fstab` and
+  `twrp.flags` are identical;
+- `load_modules.sh` skips modules already in `/proc/modules`, maps `-` to `_`,
+  and logs failures to `/tmp/load_modules.log`; `init.recovery.mt6789.rc`
+  calls it on `fs`;
+- no `mtk_plpath_utils` call remains in the init chain. The separate
+  `mtk-plpath-utils.rc` still ships but nothing imports it; it is inert and its
+  target binary is absent.
+
+A physical-panel chroot run of the build-10 ramdisk (surfaceflinger and
+hwcomposer stopped, clean reboot after 90 s) reached the main menu and opened
+Advanced. The screenshot is clean and readable:
+
+- `Screenshot_2026-12-13-00-11-07.png`, 720x1600, SHA-256
+  `ddc4a0a8b18ff70ab09f3098ed238c55d73516befec133713464bc69651749d7`.
+
+The run's log shows `/product_image` with `Display_Name: Product Image` and no
+`E:Unknown File System: 'sdcard'`. The remaining mount/apex/MTP errors are the
+known empty-`/dev/block` harness limitation. Android rebooted cleanly
+afterward, the bootloader stayed locked, and no partition was written.
+
+The recommended Odin tar contains this recovery image plus the stock-descriptor
+vbmeta re-signed with the test key and AVB flags 2 (verification disabled,
+hashtree preserved). Its chain descriptors still point at the stock
+`prism`/`optics` keys.
+
 ### Final artifacts
 
-The validated payload is the GitHub Actions artifact from run `49028363792`:
+The CI-built payloads from run `49072180299` are:
 
 ```
-fdaaa894e0e0b826ba15acda809af83ef2d539c312957e6f8ff8e5dc5f0cb4ce  A075-twrp-recovery.img
-ce123619d8673c4a1cb05152f6b73b8af698f2b2542d6ebf9604235b7671a752  A075-twrp.tar
-cd659aa59d6c8a44cc273b16c6a907983ae63cf5ac35f5d27e862eb5b3f160b5  A075-twrp-vbmeta.tar
+f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-recovery.img
+2a160adc17c2288222bd1fe09ce2188a074a7866bd611460b623116979b7ac4a  A075-twrp.tar
 ```
 
-The bootloader remained locked and no partition was written during any of
-these tests. AVB acceptance, the cold-boot init handoff, decryption and MTP
-still need the Odin flash.
+`A075-twrp-vbmeta.tar` is rebuilt locally from the same recovery image and
+`vbmeta_disabled.img`; the complete final-folder hash list is in
+`SHA256SUMS.txt`.
+
+AVB acceptance, the cold-boot init handoff and module loading, decryption,
+MTP, fastbootd and Download mode still need the Odin flash. The bootloader
+remained locked and no partition was written during any test.

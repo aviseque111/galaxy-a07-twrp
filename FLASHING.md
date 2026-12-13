@@ -1,8 +1,10 @@
 # Galaxy A07 (SM-A075F) TWRP — Flashing Guide
 
 TWRP 11 built from source for **SM-A075F / A075FXXU1AYG6 / binary 1**, with the
-stock `chipone` + `touch_common` touch modules and the complete stock vendor_boot
-module set packed into the recovery ramdisk.
+complete stock vendor_boot module set (214 modules, including the stock
+`chipone` + `touch_common` touch modules) packed into the recovery ramdisk.
+`init` loads `modules.load.recovery` in dependency order at first stage;
+`/load_modules.sh` runs later as a safety net and skips anything already loaded.
 
 > **Do not update the phone to One UI 8/9 or any firmware with a binary number
 > greater than 1.** This recovery is tied to the binary-1 bootloader. A newer
@@ -16,9 +18,14 @@ module set packed into the recovery ramdisk.
 |---|---|---|
 | `A075-twrp-vbmeta.tar` | `recovery.img` + verification-disabled `vbmeta.img` | **Recommended first flash** — Samsung needs verification disabled to boot a test-key-signed recovery |
 | `A075-twrp.tar` | `recovery.img` only | Use if Odin rejects the vbmeta entry, or if verification is already disabled |
-| `A075-twrp-recovery.img` | raw recovery image | TWRP "Install Image" or `dd` fallback |
+| `A075-twrp-recovery.img` | raw TWRP recovery image | TWRP "Install Image" or `dd` fallback |
 | `A075-stock-recovery.tar` | stock `recovery.img` | Emergency fallback |
+| `A075-stock-recovery.img` | raw stock recovery image | Image-level restore or comparison |
 | `A075-stock-vbmeta.tar` | stock `vbmeta.img` | Restore stock verification before relocking / troubleshooting |
+| `A075-stock-vbmeta.img` | raw stock vbmeta image | Image-level restore or comparison |
+| `vbmeta_disabled.img` | raw verification-disabled vbmeta (AVB flags 2) | Only if you need to flash vbmeta separately |
+| `SHA256SUMS.txt` | SHA-256 of every payload and doc | Verify the package before flashing |
+| `FLASHING.md`, `VERIFICATION.md` | this guide and the validation record | Read before flashing |
 
 All tars are Odin **AP**-slot packages. Keep the stock tars on the PC as well.
 
@@ -29,15 +36,32 @@ half-word text). XRGB ignores the alpha byte, so the image is identical to the
 clean TWRP screenshots. Only the recovery image changed; the stock kernels,
 dtb and vbmeta layout are the same.
 
+Build 10 also restores seven stock modules that earlier ramdisks lacked,
+ships the full 214-module load list in dependency order, and fixes two fstab
+defects: a malformed `/# sdcard` entry and the `/product_image` flags. The
+kernel, DTB and recovery DTBO are still byte-identical to the stock recovery
+image.
+
 ### Checksums (SHA-256)
 
+`SHA256SUMS.txt` is the authoritative list for every payload and document in
+this folder. Verify it before flashing:
+
 ```
-ce123619d8673c4a1cb05152f6b73b8af698f2b2542d6ebf9604235b7671a752  A075-twrp.tar
-cd659aa59d6c8a44cc273b16c6a907983ae63cf5ac35f5d27e862eb5b3f160b5  A075-twrp-vbmeta.tar
-fdaaa894e0e0b826ba15acda809af83ef2d539c312957e6f8ff8e5dc5f0cb4ce  A075-twrp-recovery.img
-e159276d93e18b65f9ff68f1fa97546bc4127a80bb913e9586fa04304b92674f  A075-stock-recovery.tar
-eb481fbeb0143955bf62ea93413e46f98d004cd2f10ad2280cb8a36acc13764c  A075-stock-vbmeta.tar
+sha256sum -c SHA256SUMS.txt        # Linux
+certutil -hashfile <file> SHA256   # Windows, per file
 ```
+
+The CI-built payloads are:
+
+```
+f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-recovery.img
+2a160adc17c2288222bd1fe09ce2188a074a7866bd611460b623116979b7ac4a  A075-twrp.tar
+```
+
+`A075-twrp-vbmeta.tar` is rebuilt locally from the same recovery image plus
+`vbmeta_disabled.img`; its hash, and the stock fallback hashes, are recorded in
+`SHA256SUMS.txt`.
 
 ---
 
@@ -156,12 +180,15 @@ cmdline selects it. Connect USB and run `adb shell dmesg` from the PC; send the
 display/panel lines. A panel firmware blob may need to be added.
 
 **TWRP boots but touch does not work**
-`chipone.ko` and `touch_common.ko` are in `/lib/modules` and are loaded by
-`/load_modules.sh`. From `adb shell`:
+The full stock module set, including `chipone.ko` and `touch_common.ko`, is in
+`/lib/modules`. First-stage `init` loads `/lib/modules/modules.load.recovery`
+(dependency order); `/load_modules.sh` runs later and skips modules that are
+already loaded. From `adb shell`:
 
 ```
 dmesg | grep -i -E 'chipone|touch'
 lsmod | grep -E 'chipone|touch'
+cat /tmp/load_modules.log
 ```
 
 Send the output so the module order/dependencies can be fixed.
@@ -189,8 +216,12 @@ stock vendor_boot module set are under
 The only device-specific runtime pieces added on top of the physwizz baseline
 are:
 
-- `recovery/root/lib/modules/*.ko` — stock vendor_boot modules plus
-  `touch_common.ko` and `chipone.ko` (vermagic
+- `recovery/root/lib/modules/*.ko` — the complete stock vendor_boot module set
+  (214 modules) plus `touch_common.ko` and `chipone.ko` (vermagic
   `5.10.233-android12-9-31702120`).
+- `recovery/root/lib/modules/modules.load.recovery`, `modules.dep`,
+  `modules.alias` and `modules.softdep` — the stock module metadata with the
+  recovery load list sorted so dependencies come first.
 - `recovery/root/load_modules.sh` + the `on fs` hook in
-  `init.recovery.mt6789.rc` — loads the module list at recovery boot.
+  `init.recovery.mt6789.rc` — a safety net that loads any module first-stage
+  `init` did not load and logs failures to `/tmp/load_modules.log`.
