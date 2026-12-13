@@ -34,10 +34,11 @@ Artifacts:
 
 1. Enable **OEM unlocking** in Developer options, then unlock the bootloader in
    download mode. This wipes the phone and trips Knox.
-2. Flash **`A075-twrp-vbmeta.tar`** in Odin's **AP** slot with **Auto Reboot**
-   disabled. It includes a verification-disabled vbmeta, which Samsung needs to
-   boot a test-key-signed recovery. If Odin rejects the vbmeta entry, flash the
-   recovery-only `A075-twrp.tar` instead.
+2. Flash **`A075-twrp-vbmeta-magisk.tar`** in Odin's **AP** slot with **Auto
+   Reboot** disabled. It uses the stock Samsung vbmeta with AVB flags 3, the
+   same recipe Magisk v26.3 uses on the A075. If Odin rejects it or TWRP does
+   not boot, flash `A075-twrp-vbmeta.tar` (test-key vbmeta, flags 2), then the
+   recovery-only `A075-twrp.tar` as the last fallback.
 3. Boot straight to recovery (do not let Android boot first).
 4. Format Data (the stock data partition is encrypted), then run
    `multidisabler` twice from the TWRP terminal and reboot.

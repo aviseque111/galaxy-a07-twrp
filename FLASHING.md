@@ -16,18 +16,28 @@ complete stock vendor_boot module set (214 modules, including the stock
 
 | File | Contents | When to use |
 |---|---|---|
-| `A075-twrp-vbmeta.tar` | `recovery.img` + verification-disabled `vbmeta.img` | **Recommended first flash** — Samsung needs verification disabled to boot a test-key-signed recovery |
-| `A075-twrp.tar` | `recovery.img` only | Use if Odin rejects the vbmeta entry, or if verification is already disabled |
+| `A075-twrp-vbmeta-magisk.tar` | `recovery.img` + stock Samsung `vbmeta.img` with AVB flags 3 | **Recommended first flash** — exact Magisk v26.3 A075 recipe; verification and hashtree disabled, Samsung key retained |
+| `A075-twrp-vbmeta.tar` | `recovery.img` + test-key `vbmeta.img` with AVB flags 2 | **Fallback** — valid test-key signature, stock descriptors and chain keys, hashtree preserved |
+| `A075-twrp.tar` | `recovery.img` only | Last resort if both vbmeta tars are rejected |
 | `A075-twrp-recovery.img` | raw TWRP recovery image | TWRP "Install Image" or `dd` fallback |
 | `A075-stock-recovery.tar` | stock `recovery.img` | Emergency fallback |
 | `A075-stock-recovery.img` | raw stock recovery image | Image-level restore or comparison |
 | `A075-stock-vbmeta.tar` | stock `vbmeta.img` | Restore stock verification before relocking / troubleshooting |
 | `A075-stock-vbmeta.img` | raw stock vbmeta image | Image-level restore or comparison |
-| `vbmeta_disabled.img` | raw verification-disabled vbmeta (AVB flags 2) | Only if you need to flash vbmeta separately |
+| `vbmeta_magisk.img` | raw stock vbmeta with flags 3 | Only if you need to flash vbmeta separately |
+| `vbmeta_disabled.img` | raw test-key vbmeta with flags 2 | Fallback vbmeta for separate flashing |
 | `SHA256SUMS.txt` | SHA-256 of every payload and doc | Verify the package before flashing |
 | `FLASHING.md`, `VERIFICATION.md` | this guide and the validation record | Read before flashing |
 
 All tars are Odin **AP**-slot packages. Keep the stock tars on the PC as well.
+
+**Why two vbmeta variants?** The flags-3 tar is the exact recipe Magisk v26.3
+uses on the A075: the stock Samsung vbmeta, with only the 32-bit flags field
+changed from 0 to 3. Its signature is therefore invalid, but the bootloader
+reads the verification-disabled bit before verifying and accepts it — this is
+confirmed working on the A075. The flags-2 tar is the fallback: it is validly
+signed with the AVB test key and keeps the stock descriptors, but the A075
+bootloader has not seen that key. Try flags 3 first; fall back to flags 2.
 
 The current build scans out as **XRGB8888** instead of ARGB8888. This is the
 display fix validated on the live panel: the old ARGB buffer had alpha 0 in
@@ -59,9 +69,16 @@ f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-reco
 2a160adc17c2288222bd1fe09ce2188a074a7866bd611460b623116979b7ac4a  A075-twrp.tar
 ```
 
-`A075-twrp-vbmeta.tar` is rebuilt locally from the same recovery image plus
-`vbmeta_disabled.img`; its hash, and the stock fallback hashes, are recorded in
-`SHA256SUMS.txt`.
+The two Odin vbmeta tars are rebuilt locally from the same recovery image:
+
+```
+8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, recommended
+a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07  A075-twrp-vbmeta.tar          flags 2, fallback
+20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b  vbmeta_magisk.img
+44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img
+```
+
+The complete final-folder list is in `SHA256SUMS.txt`.
 
 ---
 
@@ -83,6 +100,9 @@ Warnings:
   not need root; re-root after TWRP only if you still want it.
 - Do not relock the bootloader while TWRP or the patched vbmeta is installed.
 - Do not flash the TWRP image to the `boot` partition. It goes to `recovery`.
+- While the flags-3 vbmeta is installed, Android runs with verification and
+  dm-verity disabled. Restore `A075-stock-vbmeta.tar` before relocking or
+  returning the phone to normal use.
 
 ---
 
@@ -111,12 +131,16 @@ bootloader warning is shown at every boot).
 1. Open Odin as administrator.
 2. In **Options**, untick **Auto Reboot** (so the phone stays in Download mode
    after flashing). Leave **F. Reset Time** ticked.
-3. Click **AP**, select **`A075-twrp-vbmeta.tar`** (recommended). This flashes
-   TWRP together with a verification-disabled vbmeta. Samsung needs that to
-   boot a recovery signed with the AVB test key.
+3. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`** (recommended). This
+   flashes TWRP together with the stock Samsung vbmeta patched to AVB flags 3
+   (verification and hashtree disabled). It is the exact vbmeta recipe Magisk
+   v26.3 uses on the A075. The vbmeta signature is intentionally invalid after
+   the one-byte flag change; that is expected.
 4. Wait until Odin says `Added!!`, then click **Start**.
-5. Wait for `PASS!`. If Odin rejects the `vbmeta` entry, flash
-   `A075-twrp.tar` instead. If it fails for another reason, see Troubleshooting.
+5. Wait for `PASS!`. If Odin rejects the `vbmeta` entry, or the phone refuses
+   to boot TWRP, flash **`A075-twrp-vbmeta.tar`** (flags 2, test-key signed)
+   and repeat. If that also fails, flash `A075-twrp.tar` alone. If all three
+   fail, stop and report the exact screen/Odin message.
 
 ## 4. Boot straight into TWRP
 
@@ -129,9 +153,9 @@ bootloader warning is shown at every boot).
    units that restores the stock recovery.
 
 If TWRP does not appear and the phone boots Android instead, repeat step 3.
-If you flashed the recovery-only tar and it still will not boot, flash
-`A075-twrp-vbmeta.tar` and repeat. If the vbmeta tar also will not boot, stop
-and report the exact screen/Odin message instead of trying other images.
+If the flags-3 tar does not boot, flash `A075-twrp-vbmeta.tar` and repeat. If
+neither vbmeta tar boots, stop and report the exact screen/Odin message instead
+of trying other images.
 
 ## 5. First TWRP setup
 
@@ -159,8 +183,11 @@ and report the exact screen/Odin message instead of trying other images.
 ## 6. Restore stock recovery (fallback)
 
 Flash `A075-stock-recovery.tar` in Odin's AP slot exactly like TWRP, then
-reboot. If you flashed the vbmeta tar and want stock verification back, flash
-`A075-stock-vbmeta.tar` the same way **before** relocking the bootloader.
+reboot. If you flashed either vbmeta tar and want stock verification back,
+flash `A075-stock-vbmeta.tar` the same way **before** relocking the bootloader.
+While the flags-3 vbmeta is installed, Android normally boots with an orange
+verified-boot warning and dm-verity disabled; restoring the stock vbmeta tar
+returns it to green.
 
 ---
 
@@ -171,8 +198,14 @@ The bootloader is still locked, or OEM unlocking was not applied. Unlock it
 first (step 1). Unlocking wipes data.
 
 **Odin fails on `vbmeta`**
-Use the recovery-only tar. If that also fails, stop and report the exact Odin
-message before trying anything else.
+Try the other vbmeta tar first. If both fail, use the recovery-only tar. If
+that also fails, stop and report the exact Odin message before trying anything
+else.
+
+**TWRP does not boot after the flags-3 tar**
+Flash `A075-twrp-vbmeta.tar` (flags 2) and repeat. The flags-3 image is the
+community-proven A075 recipe, but this unit may enforce an extra Samsung check.
+Report the exact screen before trying anything else.
 
 **TWRP boots but the screen is black / no display**
 The `lcd_nl9916x_txd_csot_mipi_hd_video` panel driver is included and the
