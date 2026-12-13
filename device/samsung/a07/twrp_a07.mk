@@ -12,6 +12,9 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
 # Inherit from a07 device
 $(call inherit-product, device/samsung/a07/device.mk)
 
+# The device uses logical partitions inside a Samsung super partition.
+PRODUCT_USE_DYNAMIC_PARTITIONS := true
+
 PRODUCT_DEVICE := a07
 PRODUCT_NAME := twrp_a07
 PRODUCT_BRAND := samsung
