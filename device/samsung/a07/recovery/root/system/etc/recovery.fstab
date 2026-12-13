@@ -13,7 +13,6 @@
 # /preload            ext4      /dev/block/by-name/hidden             flags=display=preload
 /misc               emmc      /dev/block/by-name/misc               flags=display=misc
 /metadata           ext4      /dev/block/by-name/metadata           flags=display=metadata
-/# sdcard             sdfat     /dev/block/mmcblk1p1                  flags=display=sdcard
 /modem              emmc      /dev/block/by-name/apnhlos            flags=display=modem
 /mdm                emmc      /dev/block/by-name/modem              flags=display=mdm
 /dsp                emmc      /dev/block/by-name/dsp                flags=display=dsp
@@ -45,7 +44,7 @@
 
 /vendor_image  emmc  /dev/block/mapper/vendor  flags=backup=0;flashimg=1;display="Vendor Image"
 
-/product_image  emmc  /dev/block/mapper/product  flags=backup=0\;flashimg=1\;display=\"Product Image\"";
+/product_image  emmc  /dev/block/mapper/product  flags=backup=0;flashimg=1;display="Product Image"
 
 /odm_image  emmc  /dev/block/mapper/odm  flags=backup=0;flashimg=1;display="Odm Image"
 

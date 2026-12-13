@@ -45,6 +45,11 @@ BOARD_KERNEL_TAGS_OFFSET := 0x07c88000
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOTIMG_HEADER_VERSION)
 BOARD_MKBOOTIMG_ARGS += --ramdisk_offset $(BOARD_RAMDISK_OFFSET)
 BOARD_MKBOOTIMG_ARGS += --tags_offset $(BOARD_KERNEL_TAGS_OFFSET)
+# Stock recovery places the DTB at the tags address (0x47c80000), not at
+# mkbootimg's default 0x41ef8000.  Match the stock header.
+BOARD_MKBOOTIMG_ARGS += --dtb_offset 0x07c88000
+# Stock Samsung boot header carries this 16-byte name; keep it identical.
+BOARD_MKBOOTIMG_ARGS += --board SRPYC25B001
 BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_INCLUDE_DTB_IN_BOOTIMG := true
 BOARD_KERNEL_SEPARATED_DTBO := true
