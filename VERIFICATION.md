@@ -175,8 +175,9 @@ after TWRP starts through a duplicated DRM master fd and look for
 
 - Bootloader/AVB acceptance of a test-key-signed recovery image. That needs an
   actual Odin flash. Two packages cover it: `A075-twrp-vbmeta-magisk.tar`
-  (stock Samsung vbmeta, flags 3, the exact Magisk v26.3 A075 recipe) and the
-  fallback `A075-twrp-vbmeta.tar` (test-key vbmeta, flags 2).
+  (stock Samsung vbmeta, flags 3, the same recipe reported in the Magisk v26.3
+  A075 thread) and the fallback `A075-twrp-vbmeta.tar` (test-key vbmeta,
+  flags 2, unlocked bootloader only).
 - The real cold-boot handoff: ramdisk `init`, `ueventd` coldboot, module
   loading from `init.recovery.mt6789.rc`, partition scan and decryption.
 - MTP, USB mass storage, fastbootd and actual backup/restore I/O.
@@ -344,19 +345,30 @@ afterward, the bootloader stayed locked, and no partition was written.
 
 Two Odin tars are provided.
 
-`A075-twrp-vbmeta-magisk.tar` is the **recommended** first flash. It contains
-this recovery image plus the stock Samsung vbmeta with only the 32-bit AVB
-flags field changed from `0` to `3` (`HASHTREE_DISABLED |
-VERIFICATION_DISABLED`). The Samsung public key and all stock descriptors are
-retained; the signature is intentionally invalid because the header changed.
-This is the exact vbmeta recipe used by Magisk v26.3 on the A075, which is
-confirmed working on this model. `vbmeta_magisk.img` is the raw image.
+`A075-twrp-vbmeta-magisk.tar` is the flags-3 package. It is the experiment on
+Route A (locked bootloader) and the first flash on Route B (official unlock,
+the only supported route). It contains this recovery image plus the stock
+Samsung vbmeta with only the 32-bit AVB flags field changed from `0` to `3`
+(`HASHTREE_DISABLED | VERIFICATION_DISABLED`). The Samsung public key and all
+stock descriptors are retained; the signature is intentionally invalid because
+the header changed. This is the same vbmeta recipe reported in the XDA A075
+Magisk 26.3 thread, but that is a community report: it is not independently
+verified here and no package hash is available. `vbmeta_magisk.img` is the raw
+image.
 
-`A075-twrp-vbmeta.tar` is the fallback. It contains the same recovery image
-plus a stock-descriptor vbmeta re-signed with the AVB test key and flags 2
-(verification disabled, hashtree preserved). Its chain descriptors still point
-at the stock `prism`/`optics` keys. It is validly signed, but with a key the
-A075 bootloader has not seen.
+Because vbmeta is the top-level trust anchor, flags 3 changes the verification
+policy for the whole slot, not just recovery. If the bootloader accepts it,
+normal Android boot also runs with verification/hashtree disabled. The exact
+verified-boot color, Knox and Play Integrity effects are not proven until the
+flash. Restore the stock vbmeta before returning to normal use, and never
+relock while flags 3 is installed.
+
+`A075-twrp-vbmeta.tar` is the fallback on an **unlocked** bootloader only. It
+contains the same recovery image plus a stock-descriptor vbmeta re-signed with
+the AVB test key and flags 2 (verification disabled, hashtree preserved). Its
+chain descriptors still point at the stock `prism`/`optics` keys. It is validly
+signed, but with a key the A075 bootloader has not seen; on a locked bootloader
+it is not a boot path.
 
 ### Why the flags-3 image is expected to pass AVB
 
@@ -370,18 +382,20 @@ bootloader passes `AVB_SLOT_VERIFY_FLAGS_ALLOW_VERIFICATION_ERROR` to
 `avb_slot_verify()` and then forces the result to OK, so signature, descriptor
 and rollback-index errors are not fatal.
 
-The A075 community evidence matches this: Magisk v26.3's working A075 package
-is a patched `boot.img` plus a stock `vbmeta.img` with flags 3 and an invalid
-signature. The same recipe is used here for recovery. By contrast, the
-physwizz A075 TWRP release contains only `recovery.img`, no vbmeta, so it
-leaves the stock flags 0; the missing vbmeta alone is enough to explain the
-reported failure and is not evidence that a correctly packaged TWRP cannot
-boot.
+The A075 community evidence points the same way, but it is not a test of this
+payload: the Magisk 26.3 A075 package posted on XDA is reported to be a patched
+`boot.img` plus a stock `vbmeta.img` with flags 3 and an invalid signature. No
+hash or independent test log is available for that package. The same recipe is
+used here for recovery. By contrast, the physwizz A075 TWRP release contains
+only `recovery.img`, no vbmeta, so it leaves the stock flags 0; the missing
+vbmeta alone is enough to explain the reported failure and is not evidence that
+a correctly packaged TWRP cannot boot.
 
 What cannot be proven off-device is whether Samsung's private LK adds a check
-that the public MTK flow does not have. The Magisk result already exercises the
-same flags-3 path, so the remaining risk is small, but only a flash can settle
-it for this exact recovery payload.
+that the public MTK flow does not have. The Magisk report suggests the flags-3
+path works for a Magisk-patched stock boot image, but it does not exercise this
+80 MiB TWRP recovery payload, so the remaining risk is not quantified. Only a
+flash can settle it for this exact image.
 
 The recovery image's AVB footer carries rollback index 1, while stock carries
 0. This is not a one-way door on the bypass path: `avb_slot_verify()` only
@@ -402,7 +416,7 @@ f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-reco
 Both vbmeta tars are rebuilt locally from the same recovery image:
 
 ```
-8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, recommended
+8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, Route A experiment / Route B first flash
 a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07  A075-twrp-vbmeta.tar          flags 2, fallback
 20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b  vbmeta_magisk.img
 44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img

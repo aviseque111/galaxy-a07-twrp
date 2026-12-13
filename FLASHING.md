@@ -1,25 +1,33 @@
 # Galaxy A07 (SM-A075F) TWRP — Flashing Guide
 
-> **Two routes — choose one before flashing.**
+> **Read this first. Route B is the only supported route. Route A is an
+> optional, unproven experiment.**
 >
-> **Route A — no-unlock experiment (reversible):** leave the bootloader locked
-> and flash `A075-twrp-vbmeta-magisk.tar` (flags 3). It relies on the MediaTek
-> LK reading the verification-disabled bit before verifying the vbmeta
-> signature. It is not guaranteed. If TWRP does not boot, restore
-> `A075-stock-vbmeta.tar` then `A075-stock-recovery.tar`; do **not** try the
-> flags-2 or recovery-only tar on a locked bootloader — neither is a
-> locked-bootloader boot path.
+> | | Route A — no unlock | Route B — official unlock |
+> |---|---|---|
+> | Bootloader | stays locked | unlocked (irreversible) |
+> | Data | not wiped by an unlock | wiped by the unlock |
+> | Knox | may be detected; unproven | permanently tripped |
+> | Support | experiment, not supported | only Samsung-supported route |
+> | If it fails | restore stock vbmeta + recovery | flags-2, recovery-only, then stock |
 >
-> **Route B — supported route (irreversible unlock):** unlock the bootloader
-> officially first (wipes data, trips Knox), then flash the same flags-3 tar.
-> The rest of this guide describes Route B. For Route A, skip step 1 and stop
-> at the first failure instead of falling back to flags 2.
+> If you are not deliberately testing the LK flags-3 bypass, use **Route B**.
+> Route A exists only to test whether the locked bootloader accepts the
+> flags-3 stock-patched vbmeta. It is not a signature match and it is not
+> guaranteed.
 
 TWRP 11 built from source for **SM-A075F / A075FXXU1AYG6 / binary 1**, with the
 complete stock vendor_boot module set (214 modules, including the stock
 `chipone` + `touch_common` touch modules) packed into the recovery ramdisk.
 `init` loads `modules.load.recovery` in dependency order at first stage;
 `/load_modules.sh` runs later as a safety net and skips anything already loaded.
+
+> **Whole-device scope:** the flags-3 change is in the **top-level vbmeta**, not
+> in the recovery image. If the bootloader accepts it, the verification/
+> hashtree policy applies to the whole slot, including normal Android boot. The
+> exact verified-boot color, Knox and Play Integrity effects are not proven
+> until the flash. Restore the stock vbmeta before returning to normal use, and
+> never relock the bootloader while flags 3 is installed.
 
 > **Do not update the phone to One UI 8/9 or any firmware with a binary number
 > greater than 1.** This recovery is tied to the binary-1 bootloader. A newer
@@ -31,11 +39,11 @@ complete stock vendor_boot module set (214 modules, including the stock
 
 | File | Contents | When to use |
 |---|---|---|
-| `A075-twrp-vbmeta-magisk.tar` | `recovery.img` + stock Samsung `vbmeta.img` with AVB flags 3 | **Recommended first flash** — exact Magisk v26.3 A075 recipe; verification and hashtree disabled, Samsung key retained |
+| `A075-twrp-vbmeta-magisk.tar` | `recovery.img` + stock Samsung `vbmeta.img` with AVB flags 3 | Route A experiment; Route B first flash. Not a default configuration. |
 | `A075-twrp-vbmeta.tar` | `recovery.img` + test-key `vbmeta.img` with AVB flags 2 | **Route B fallback (unlocked only)** — valid test-key signature, stock descriptors and chain keys, hashtree preserved |
 | `A075-twrp.tar` | `recovery.img` only | **Route B last resort (unlocked only)** if both vbmeta tars are rejected |
 | `A075-twrp-recovery.img` | raw TWRP recovery image | TWRP "Install Image" or `dd` fallback |
-| `A075-stock-recovery.tar` | stock `recovery.img` | Emergency fallback |
+| `A075-stock-recovery.tar` | stock `recovery.img` | Restore stock recovery |
 | `A075-stock-recovery.img` | raw stock recovery image | Image-level restore or comparison |
 | `A075-stock-vbmeta.tar` | stock `vbmeta.img` | Restore stock verification before relocking / troubleshooting |
 | `A075-stock-vbmeta.img` | raw stock vbmeta image | Image-level restore or comparison |
@@ -46,29 +54,39 @@ complete stock vendor_boot module set (214 modules, including the stock
 
 All tars are Odin **AP**-slot packages. Keep the stock tars on the PC as well.
 
-**Why two vbmeta variants?** The flags-3 tar is the exact recipe Magisk v26.3
-uses on the A075: the stock Samsung vbmeta, with only the 32-bit flags field
-changed from 0 to 3. Its signature is therefore invalid, but the bootloader
-reads the verification-disabled bit before verifying and accepts it — this is
-confirmed working on the A075. The flags-2 tar is validly signed with the AVB
-test key and keeps the stock descriptors, but the A075 bootloader has not seen
-that key. It is a fallback only on an **unlocked** bootloader, where
-verification errors are allowed; it is not a locked-bootloader boot path. On
-Route A (locked), the fallback is the stock vbmeta and stock recovery, not
-flags 2.
+**Why two vbmeta variants?** The flags-3 tar is the stock Samsung vbmeta with
+only the 32-bit flags field changed from 0 to 3. Its signature is therefore
+invalid, but the bootloader may read the verification-disabled bit before
+verifying and accept it. That is the experiment; it is external community
+practice, not a proven result for this full TWRP image. The flags-2 tar is
+validly signed with the AVB test key and keeps the stock descriptors, but the
+A075 bootloader has not seen that key. It is a fallback only on an **unlocked**
+bootloader, where verification errors are allowed; it is not a
+locked-bootloader boot path. On Route A (locked), the fallback is the stock
+vbmeta and stock recovery, not flags 2.
 
-The current build scans out as **XRGB8888** instead of ARGB8888. This is the
-display fix validated on the live panel: the old ARGB buffer had alpha 0 in
-glyph interiors, which the MTK plane composited as transparency (outline-only,
-half-word text). XRGB ignores the alpha byte, so the image is identical to the
-clean TWRP screenshots. Only the recovery image changed; the stock kernels,
-dtb and vbmeta layout are the same.
+## What is proven and what is not
 
-Build 10 also restores seven stock modules that earlier ramdisks lacked,
-ships the full 214-module load list in dependency order, and fixes two fstab
-defects: a malformed `/# sdcard` entry and the `/product_image` flags. The
-kernel, DTB and recovery DTBO are still byte-identical to the stock recovery
-image.
+Proven without flashing:
+
+- The TWRP ramdisk and `libminuitwrp.so` run on the exact stock kernel.
+- The display fix (XRGB8888) was clean on the physical panel.
+- Touch, the Advanced page, the Product Image entry and the vibration fix were
+  exercised in the live chroot.
+- The 214 stock modules have matching vermagic and a dependency-ordered load
+  list; 0 load-order violations.
+- The image, tar, vbmeta and stock restore files match their recorded hashes.
+
+Not proven without flashing:
+
+- Whether Samsung's private LK accepts the flags-3 vbmeta for this payload.
+- Cold-boot first-stage init, module handoff and panel enable.
+- Format Data producing a mountable `/data` (FBE decryption is unsupported).
+- MTP, fastbootd and Download-mode entry from TWRP.
+
+The chroot harness itself caused M4U faults and hardware-watchdog resets in
+some earlier runs; the final build-10 run was clean, but userspace results are
+indicative, not a cold-boot guarantee.
 
 ### Checksums (SHA-256)
 
@@ -90,7 +108,7 @@ f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-reco
 The two Odin vbmeta tars are rebuilt locally from the same recovery image:
 
 ```
-8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, recommended
+8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, Route A experiment / Route B first flash
 a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07  A075-twrp-vbmeta.tar          flags 2, Route B fallback (unlocked only)
 20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b  vbmeta_magisk.img
 44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img
@@ -102,35 +120,80 @@ The complete final-folder list is in `SHA256SUMS.txt`.
 
 ## Before you start
 
+Common:
+
 - Windows PC with **Odin3 v3.14.1 or newer**, run as administrator.
 - Samsung USB driver installed (or Odin already recognises the phone).
 - Original USB-C cable; battery above 50%.
 - **Back up everything.** Route B unlocks and wipes all user data, including
   files in `Download/`. Route A does not unlock, but still copy the tars to the
   PC first so a recovery is available if anything goes wrong.
-- **Route B:** enable **Developer options > OEM unlocking**. The toggle must be
-  visible and turned on before you power off.
-- **Route A:** do not enable or unlock OEM unlocking; keep the bootloader
-  locked.
+- Keep the whole `A075-TWRP-FINAL` folder on the PC. The phone's copy can be
+  wiped by an unlock or a data format.
 
-Warnings:
+Route B only:
 
-- **Route B:** unlocking permanently trips **Knox** (Samsung Pay, Secure Folder,
-  some banking/enterprise apps stop working). This cannot be undone. Route A
-  may also be detected by Knox/Play Integrity once a modified vbmeta is
-  installed; the exact effect is not proven until the flash.
-- **Route B:** unlocking also wipes data and removes the current KernelSU root.
-  TWRP does not need root; re-root after TWRP only if you still want it.
+- Enable **Developer options > OEM unlocking**. The toggle must be visible and
+  turned on before you power off.
+- Unlocking permanently trips **Knox** (Samsung Pay, Secure Folder, some
+  banking/enterprise apps stop working). This cannot be undone.
+
+Route A only:
+
+- Do not enable or unlock OEM unlocking; keep the bootloader locked.
+- Installing a modified vbmeta may still be detected by Knox/Play Integrity;
+  the exact effect is not proven until the flash.
+
+Warnings for both routes:
+
 - Do not relock the bootloader while TWRP or the patched vbmeta is installed.
 - Do not flash the TWRP image to the `boot` partition. It goes to `recovery`.
 - While the flags-3 vbmeta is installed, verification and dm-verity are disabled
-  by policy. The exact verified-boot color and Knox/Play Integrity effects are
-  not proven until the flash. Restore `A075-stock-vbmeta.tar` before relocking
-  or returning the phone to normal use.
+  by policy for the whole slot. The exact verified-boot color and Knox/Play
+  Integrity effects are not proven until the flash. Restore
+  `A075-stock-vbmeta.tar` before relocking or returning the phone to normal use.
+- Do not update to One UI 8/9 or any firmware with a binary number greater than
+  1. That can permanently block downgrade.
 
 ---
 
-## 1. Unlock the bootloader (Route B; skip entirely for Route A)
+## Route A — no-unlock experiment
+
+Use this only if you deliberately accept an unproven bootloader-policy test and
+want to keep the bootloader locked. It is reversible only if Download mode and
+the stock restore tars remain usable.
+
+1. Confirm the bootloader is locked. In Download mode the phone should show
+   `OEM LOCK: ON` (or the bootloader warning screen at every boot). Do not
+   enable OEM unlocking.
+2. Power off completely.
+3. Hold **Volume Up + Volume Down**, then plug in USB.
+4. At the warning screen, **short-press Volume Up** once to continue to
+   Download mode. (Do not long-press here.)
+5. Open Odin as administrator.
+6. In **Options**, untick **Auto Reboot**. Leave **F. Reset Time** at its
+   default.
+7. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`**. This flashes TWRP
+   together with the stock Samsung vbmeta patched to AVB flags 3.
+8. Wait until Odin says `Added!!`, then click **Start**.
+9. Wait for `PASS!`.
+10. Follow **Boot straight into TWRP** below.
+
+If Odin rejects the tar or TWRP does not boot:
+
+1. Stop. Do not try the flags-2 tar or the recovery-only tar on a locked
+   bootloader. The test key is untrusted and the stock recovery descriptor still
+   points at the stock image.
+2. Return to Download mode and flash `A075-stock-vbmeta.tar`, then
+   `A075-stock-recovery.tar` (Auto Reboot off, same options).
+3. Reboot and confirm Android boots normally. If Download mode is unavailable,
+   stop and report the exact screen; do not blind-flash anything else.
+
+---
+
+## Route B — official unlock (supported)
+
+This is the only Samsung-supported route. Unlocking wipes data and trips Knox.
 
 1. Power the phone off.
 2. Hold **Volume Up + Volume Down** and connect the USB cable to the PC.
@@ -139,39 +202,30 @@ Warnings:
    (the exact prompt varies; follow the on-screen instruction).
 4. The phone wipes data and reboots. Set it up again, reconnect Wi-Fi, and
    confirm in Developer options that OEM unlocking is on/greyed-out.
+5. Power off completely.
+6. Hold **Volume Up + Volume Down**, then plug in USB.
+7. At the warning screen, **short-press Volume Up** once to continue to
+   Download mode.
+8. Open Odin as administrator.
+9. In **Options**, untick **Auto Reboot**. Leave **F. Reset Time** at its
+   default.
+10. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`** (flags 3).
+11. Wait until Odin says `Added!!`, then click **Start**.
+12. Wait for `PASS!`.
+13. Follow **Boot straight into TWRP** below.
 
-To check: in Download mode the phone should say `OEM LOCK: OFF` (or the
-bootloader warning is shown at every boot).
+If Odin rejects the vbmeta entry, or TWRP does not boot on the unlocked
+bootloader:
 
-## 2. Enter Download mode
+1. Try `A075-twrp-vbmeta.tar` (flags 2, test-key signed), then
+   `A075-twrp.tar` (recovery only).
+2. If all three fail, stop and report the exact screen/Odin message.
+3. Restore `A075-stock-vbmeta.tar` and `A075-stock-recovery.tar` before
+   relocking or returning to normal use.
 
-1. Power off completely.
-2. Hold **Volume Up + Volume Down**, then plug in USB.
-3. At the warning screen, **short-press Volume Up** once to continue to
-   Download mode. (Do not long-press here.)
+---
 
-## 3. Flash TWRP with Odin
-
-1. Open Odin as administrator.
-2. In **Options**, untick **Auto Reboot** (so the phone stays in Download mode
-   after flashing). Leave **F. Reset Time** ticked.
-3. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`** (recommended). This
-   flashes TWRP together with the stock Samsung vbmeta patched to AVB flags 3
-   (verification and hashtree disabled). It is the exact vbmeta recipe Magisk
-   v26.3 uses on the A075. The vbmeta signature is intentionally invalid after
-   the one-byte flag change; that is expected.
-4. Wait until Odin says `Added!!`, then click **Start**.
-5. Wait for `PASS!`. If Odin rejects the `vbmeta` entry, or the phone refuses
-   to boot TWRP:
-   - **Route B (unlocked):** try `A075-twrp-vbmeta.tar` (flags 2, test-key
-     signed), then `A075-twrp.tar` alone. If all three fail, stop and report
-     the exact screen/Odin message.
-   - **Route A (locked):** stop. Restore `A075-stock-vbmeta.tar` then
-     `A075-stock-recovery.tar`. Do not flash flags 2 or the recovery-only tar
-     on a locked bootloader; the test key is untrusted and the stock recovery
-     descriptor still points at the stock image.
-
-## 4. Boot straight into TWRP
+## Boot straight into TWRP (both routes)
 
 1. Disconnect USB.
 2. Force the phone off if it is still on: hold **Power + Volume Down** for
@@ -182,19 +236,22 @@ bootloader warning is shown at every boot).
    units that restores the stock recovery.
 
 If TWRP does not appear and the phone boots Android instead, repeat step 3.
-If the flags-3 tar does not boot:
-- **Route B (unlocked):** flash `A075-twrp-vbmeta.tar` and repeat.
-- **Route A (locked):** restore the stock vbmeta and stock recovery; do not
-  flash flags 2 or the recovery-only tar on a locked bootloader.
+On Route A, do not fall back to flags 2; restore the stock tars instead.
 
-If neither vbmeta tar boots on an unlocked bootloader, stop and report the exact
-screen/Odin message instead of trying other images.
-
-## 5. First TWRP setup
+## First TWRP setup
 
 1. If TWRP asks about keeping the system read-only, allow modifications.
 2. From the main menu choose **Reboot > Recovery** once. This makes TWRP the
    active recovery and is important on Samsung MTK devices.
+
+> **Before Format Data — known A07 bootloop risk.** Format Data is a known
+> quirk on this device. Confirm the PC still has `A075-stock-vbmeta.tar` and
+> `A075-stock-recovery.tar`, and that Download mode can be entered. If TWRP
+> bootloops after Format Data, force off, enter Download mode, flash the stock
+> vbmeta and stock recovery, and reboot. Data is already lost; the goal is to
+> restore bootability. If Download mode is unavailable, stop and report the
+> exact screen.
+
 3. **Wipe > Format Data**, type `yes`, confirm. This removes the stock
    encryption so `/data` is usable.
 4. **Advanced > Terminal**, type:
@@ -209,19 +266,16 @@ screen/Odin message instead of trying other images.
 6. Test the display and touch. Open **Mount**, tap around, and check that
    `/data` shows a real size (not 0 MB).
 
-> Formatting data may leave some A07 units in a bootloop (a known note from
-> the device-tree author). If that happens, boot TWRP again and restore the
-> stock recovery tar, or install a GSI before formatting.
+## Restore stock recovery and vbmeta
 
-## 6. Restore stock recovery (fallback)
+Flash `A075-stock-vbmeta.tar`, then `A075-stock-recovery.tar`, in Odin's AP
+slot exactly like TWRP, with Auto Reboot off. Reboot. The stock vbmeta restores
+the stock verification policy and matches the stock recovery. Do this before
+relocking the bootloader.
 
-Flash `A075-stock-recovery.tar` in Odin's AP slot exactly like TWRP, then
-reboot. If you flashed either vbmeta tar and want stock verification back,
-flash `A075-stock-vbmeta.tar` the same way **before** relocking the bootloader.
-Restoring the stock vbmeta returns the stock verification policy. The exact
-verified-boot color/state while flags 3 is installed is not proven until the
-flash; do not assume it stays green, and do not relock while flags 3 is
-installed.
+The exact verified-boot color/state while flags 3 is installed is not proven
+until the flash; do not assume it stays green, and do not relock while flags 3
+is installed.
 
 ---
 
@@ -229,18 +283,18 @@ installed.
 
 **Odin: `SECURE CHECK FAIL: recovery` / `only official released binaries`**
 The bootloader is still locked, or OEM unlocking was not applied. For Route B,
-unlock it first (step 1); unlocking wipes data. For Route A, stop here: the
-locked bootloader rejected the package. Restore the stock vbmeta and stock
-recovery; do not unlock unless you accept the Route B consequences.
+unlock it first; unlocking wipes data. For Route A, stop here: the locked
+bootloader rejected the package. Restore the stock vbmeta and stock recovery;
+do not unlock unless you accept the Route B consequences.
 
 **Odin fails on `vbmeta`**
-Try the other vbmeta tar first. If both fail, use the recovery-only tar. If
-that also fails, stop and report the exact Odin message before trying anything
-else.
+- **Route B (unlocked):** try the flags-2 tar first. If both fail, use the
+  recovery-only tar. If that also fails, stop and report the exact message.
+- **Route A (locked):** stop and restore the stock vbmeta/recovery. Do not
+  flash flags-2 or recovery-only while locked.
 
 **TWRP does not boot after the flags-3 tar**
-The flags-3 image is the community-proven A075 recipe, but this unit may
-enforce an extra Samsung check.
+The flags-3 image is an unproven A075 experiment, not a supported result.
 - **Route B (unlocked):** flash `A075-twrp-vbmeta.tar` (flags 2) and repeat.
 - **Route A (locked):** restore `A075-stock-vbmeta.tar` then
   `A075-stock-recovery.tar`; do not try flags 2 or the recovery-only tar on a
@@ -272,8 +326,9 @@ Send the output so the module order/dependencies can be fixed.
 Run **Wipe > Format Data** (not just Wipe > Data), then reboot recovery.
 
 **Phone bootloops after Format Data**
-Boot TWRP and flash the stock recovery tar, or install a GSI before formatting
-data. This is a known A07 quirk, not necessarily a TWRP bug.
+Boot to Download mode and flash the stock vbmeta and stock recovery tars. Data
+is already lost. If Download mode is unavailable, stop and report the exact
+screen; do not blind-flash.
 
 **Need to get back to Android after testing**
 Reboot > System. If Android was encrypted and data was formatted, it will

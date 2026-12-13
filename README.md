@@ -32,7 +32,7 @@ Artifacts:
 
 ## Flash overview
 
-Two routes are supported by the same artifacts:
+Two routes use the same artifacts:
 
 - **Route A — no-unlock experiment:** leave the bootloader locked and flash the
   flags-3 tar. If it fails, restore the stock vbmeta and recovery. The flags-2
@@ -41,12 +41,18 @@ Two routes are supported by the same artifacts:
   trips Knox), then flash the flags-3 tar; flags-2 and recovery-only are
   fallbacks only after unlock.
 
+Flags 3 lives in the top-level vbmeta, so if the bootloader accepts it, the
+verification/hashtree policy changes for the whole slot, including normal
+Android boot. Restore the stock vbmeta before returning to normal use, and never
+relock while flags 3 is installed.
+
 1. **Route B:** enable **OEM unlocking** in Developer options, then unlock the
    bootloader in download mode. This wipes the phone and trips Knox.
    **Route A:** skip this step; keep the bootloader locked.
 2. Flash **`A075-twrp-vbmeta-magisk.tar`** in Odin's **AP** slot with **Auto
    Reboot** disabled. It uses the stock Samsung vbmeta with AVB flags 3, the
-   same recipe Magisk v26.3 uses on the A075.
+   same recipe reported in the Magisk v26.3 A075 thread (community report, not
+   independently verified here).
    - **Route B fallback:** `A075-twrp-vbmeta.tar` (flags 2), then the
      recovery-only `A075-twrp.tar`.
    - **Route A fallback:** restore `A075-stock-vbmeta.tar` then
@@ -54,7 +60,9 @@ Two routes are supported by the same artifacts:
      locked.
 3. Boot straight to recovery (do not let Android boot first).
 4. Format Data (the stock data partition is encrypted), then run
-   `multidisabler` twice from the TWRP terminal and reboot.
+   `multidisabler` twice from the TWRP terminal and reboot. Format Data has a
+   known A07 bootloop risk; keep the stock vbmeta and recovery tars on the PC
+   and confirm Download mode works before doing it.
 
 See [FLASHING.md](FLASHING.md) for the full step-by-step guide, fallbacks and
 troubleshooting.
@@ -79,10 +87,10 @@ the only untested parts.
 self-contained plain-text dossier for independent review. It contains the boot
 header and section layout, the full ramdisk name and SHA-256 manifests, every
 kernel module with hash and load order, the fstab/init configuration, the AVB
-and vbmeta structures, the source patches, the test record, and the Route A /
-Route B flashing analysis. The three small vbmeta images are embedded in full
-base64. SHA-256:
-`b8f7b4d47dedd5add5ff27d3e89536394356cdc2eaa8a1f1348f7662a0f59935`.
+and vbmeta structures, the source patches, the test record, the Route A /
+Route B flashing analysis, and the response to the external audit. The three
+small vbmeta images are embedded in full base64. SHA-256:
+`2f4cde424d7fe5a2d7464ddfb5fcc15a9281f71a7972427073e5343035303176`.
 
 ## Warning
 

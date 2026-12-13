@@ -2,7 +2,7 @@ SAMSUNG GALAXY A07 (SM-A075F) -- TWRP RECOVERY BUILD 10
 COMPLETE TECHNICAL DOSSIER FOR INDEPENDENT REVIEW
 ==============================================================================
 
-Generated: 2026-12-13 14:33:26 UTC
+Generated: 2026-12-13 14:53:36 UTC
 Purpose: give another AI model every fact needed to review this TWRP build
 without uploading the 80 MiB recovery image or the Odin tar files.
 Device: SM-A075F / A075FXXU1AYG6 / binary 1 / MT6789
@@ -11,6 +11,7 @@ Build: CI run 10, artifact A075-twrp-10, source head 3038888
 CONTENTS
 ------------------------------------------------------------------------------
 0. Executive summary
+  Review response to the external audit (2026-12-13)
   1. Device, firmware and live state
   2. Build provenance
   3. Artifact inventory and checksums
@@ -70,9 +71,24 @@ Evidence labels used below:
   [INFERRED]  derived from disassembly, public source code or external reports
   [UNTESTED]  requires a real flash; not proven by this dossier
 
+REVIEWER SHORTCUT
+If you are deciding whether to flash, read sections 9-16 and Appendix H first.
+Appendices A-L are the byte-level audit trail required for a self-contained
+dossier; they are not a substitute for the risk analysis.
+
 ==============================================================================
 0. EXECUTIVE SUMMARY
 ==============================================================================
+
+BOTTOM LINE
+  This is an unproven bootloader-policy experiment. It is not a supported
+  configuration and it is not a signature match. The only supported route is
+  official unlock (Route B); Route A (locked, flags 3) is an optional test that
+  only a real flash can settle. The flags-3 vbmeta is the top-level trust
+  anchor, so its policy applies to the whole slot, not just recovery. If LK
+  accepts it, normal Android boot also runs with verification and hashtree
+  disabled; the exact verified-boot, Knox and Play Integrity effects are
+  unproven. Restore the stock vbmeta and recovery after testing.
 
 The artifact is a complete TWRP 3.7.0_11-1_physwizz recovery partition image.
 The kernel, DTB and recovery DTBO are byte-identical to the stock A075FXXU1AYG6
@@ -81,16 +97,17 @@ partition is 80 MiB. Its own AVB metadata (a 2,432-byte vbmeta struct at
 0x02707000, referenced by a 64-byte footer at 0x04FFFFC0) is signed with an AOSP
 test key, not Samsung's key.
 
-The primary Odin package pairs that image with a stock Samsung vbmeta whose
+The flags-3 Odin package pairs that image with a stock Samsung vbmeta whose
 32-bit flags field is changed from 0 to 3 (VERIFICATION_DISABLED |
 HASHTREE_DISABLED). The stock recovery hash descriptor is deliberately left in
 place and the Samsung signature is deliberately invalid. On a *locked*
 bootloader, the only reason this can boot is a MediaTek LK policy path that
 reads the verification-disabled bit without first verifying the vbmeta
 signature and, when boot_authentication() returns 0, passes
-ALLOW_VERIFICATION_ERROR to avb_slot_verify(). The A07 LK contains that path;
-the exact Magisk v26.3 A075 package uses the same flags-3 stock-patched vbmeta
-and is confirmed working on A075F. The remaining uncertainty is Samsung's
+ALLOW_VERIFICATION_ERROR to avb_slot_verify(). The A07 LK contains that path.
+The external evidence is physwizz's XDA post for the Magisk 26.3 A075 package
+(patched boot + stock vbmeta), not an independently verified test log; the
+package hash is not included here. The remaining uncertainty is Samsung's
 private LK wrapper for this exact full-TWRP payload. If the bootloader is
 officially unlocked first, the same package is on the supported path.
 
@@ -112,6 +129,66 @@ The flags-2 test-key tar is not a locked-bootloader fallback: its recovery
 descriptor is still the stock one and the A075 bootloader does not trust the
 test key. It is only useful after unlock (or where verification errors are
 otherwise allowed). The stock tars are the exact restore path.
+
+The 2099-12-31 value is the boot header os_patch_level and build property, not
+an AVB rollback index and not a fuse write. The rollback index is in the
+vbmeta struct (TWRP 1 vs stock 0); the bypass path skips record_avb_version.
+The future date is a build workaround for Android's security-patch checks, not
+an anti-rollback operation.
+
+==============================================================================
+REVIEW RESPONSE TO THE EXTERNAL AUDIT (2026-12-13)
+==============================================================================
+
+The external review was treated as an audit. Points accepted and corrected:
+
+  1. "Recommended" conflicted with Route B being the only supported route.
+     All "recommended" language is removed. The flags-3 tar is now described
+     as the Route A experiment and the Route B first flash, never as a
+     default configuration. [FIXED]
+  2. Flags 3 is in the top-level vbmeta, so it changes the whole slot, not
+     just recovery. This is now stated in the executive summary, section 9,
+     section 11, section 15 and FLASHING.md. [FIXED]
+  3. The chroot harness caused M4U faults and hardware-watchdog resets in some
+     earlier runs. Section 13 and R10 now say userspace results are
+     indicative, not a cold-boot guarantee. [FIXED]
+  4. The Format Data bootloop risk was under-emphasized. Section 15 and
+     FLASHING.md now give the exact stock-vbmeta + stock-recovery restore
+     path, and say to stop if Download mode is unavailable. [FIXED]
+  5. R9: BoardConfig sets recovery rollback index location 1, but the image
+     footer reports location 0. Root cause established: AOSP android11
+     core/Makefile _check-and-set-avb-chain-args passes --rollback_index to
+     add_hash_footer, but not --rollback_index_location; the location is used
+     only for a --chain_partition descriptor in a rebuilt vbmeta. Non-A/B
+     recovery skips that chain descriptor. Location 0 is therefore expected
+     for this footer and is not a build failure. [CLOSED]
+  6. The recovery-footer analysis is completeness evidence, not the
+     load-bearing bootloader decision. Section 9 now says so explicitly. The
+     top-level vbmeta is the object that decides acceptance. [FIXED]
+  7. The Magisk oracle lacked provenance. The XDA URL is now cited, the claim
+     is labelled a community report, and the dossier states that no package
+     hash or independent test log is available. It is an analogy for the
+     flags-3 recipe, not a test of this 80 MiB TWRP payload. [FIXED]
+  8. The 2099-12-31 value is the boot header os_patch_level and build
+     property, not an AVB rollback index and not a fuse write. The real
+     rollback risk is R7. [CLARIFIED]
+  9. A reviewer shortcut now points to sections 9-16 and Appendix H before
+     the required byte-level appendices. [ADDED]
+
+Points not accepted as stated:
+
+  - "2099-12-31 proves an anti-rollback fuse was written." It does not. It is
+    header/property metadata generated by the build. The rollback index is a
+    separate vbmeta field (TWRP 1 vs stock 0), and the bypass path does not
+    call record_avb_version.
+  - "The appendices are padding." They are required by the task: full ramdisk
+    manifests, module hashes, and base64 vbmeta images. The fix is the
+    reviewer shortcut, not deleting the audit trail.
+  - "The chroot proves nothing." It proves the userspace display, touch,
+    Advanced page, Product Image entry and vibration fix on the exact stock
+    kernel. It does not prove bootloader acceptance or cold-boot init.
+  - "R9 means the build is broken." It does not; the location field is not
+    propagated to add_hash_footer by this AOSP release. See point 5.
 
 ==============================================================================
 1. DEVICE, FIRMWARE AND LIVE STATE
@@ -217,9 +294,9 @@ Final folder: `/storage/emulated/0/Download/A075-TWRP-FINAL/`
 | `A075-twrp-vbmeta.tar` | 83,953,664 | `a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07` |
 | `A075-twrp.tar` | 83,896,320 | `2a160adc17c2288222bd1fe09ce2188a074a7866bd611460b623116979b7ac4a` |
 | `BUILD-INFO.txt` | 597 | `98dfadfe29430895f2342abd28f557c42603f45a575339d25a4f9a0605f5b36d` |
-| `FLASHING.md` | 14,400 | `f997af2071b938608eee65a8f5238811bcd1ad878754d861d6e062c14cd0bd23` |
-| `SHA256SUMS.txt` | 1,117 | `d719ec95af6b5cfa6509f5bc2cdbb330da0d82b5cc048dab4c06d39e9aa7fad4` |
-| `VERIFICATION.md` | 20,931 | `aa26ba3570aa8df25156b8ceee08ade7fdb7261a037da7b4f60578e026d89465` |
+| `FLASHING.md` | 16,117 | `9592c6039baf062cab7975abd05dee7670fc1439beb45761a2d13d831806670e` |
+| `SHA256SUMS.txt` | 1,117 | `03a08c55bce0ed542ea3436ad81b5912c8cfc901c9177acb6edd55aca09653d0` |
+| `VERIFICATION.md` | 21,913 | `6639dbdf0893bad51a9fe5c69f3d562875456b22b288614c5d7954121f937f91` |
 | `vbmeta_disabled.img` | 65,536 | `44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2` |
 | `vbmeta_magisk.img` | 65,536 | `20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b` |
 
@@ -238,8 +315,8 @@ eb481fbeb0143955bf62ea93413e46f98d004cd2f10ad2280cb8a36acc13764c  A075-stock-vbm
 3ca859066f5e7c0b8a6b62949a775db64ffb1f38f55a0a31af50fca9e069e6eb  A075-stock-vbmeta.img
 20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b  vbmeta_magisk.img
 44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img
-f997af2071b938608eee65a8f5238811bcd1ad878754d861d6e062c14cd0bd23  FLASHING.md
-aa26ba3570aa8df25156b8ceee08ade7fdb7261a037da7b4f60578e026d89465  VERIFICATION.md
+9592c6039baf062cab7975abd05dee7670fc1439beb45761a2d13d831806670e  FLASHING.md
+6639dbdf0893bad51a9fe5c69f3d562875456b22b288614c5d7954121f937f91  VERIFICATION.md
 98dfadfe29430895f2342abd28f557c42603f45a575339d25a4f9a0605f5b36d  BUILD-INFO.txt
 ```
 
@@ -836,6 +913,11 @@ footer. The stock vbmeta contains a hash descriptor for `recovery` with the
 stock size 45,888,016 and digest 11cfd258...; a locked bootloader hashes the
 recovery partition against that descriptor. TWRP's bytes do not match.
 
+The recovery image's own footer is measured below for completeness and to
+show how the image was signed. It is not the load-bearing object: on this
+device the separate top-level vbmeta decides whether the package boots. The
+footer analysis does not prove or disprove the flags-3 bypass.
+
 TWRP recovery image AVB info:
 ```
 Footer version:           1.0
@@ -1051,7 +1133,7 @@ Descriptors:
       Flags:                 0
 ```
 
-Primary flags-3 vbmeta (`vbmeta_magisk.img`):
+Flags-3 vbmeta (`vbmeta_magisk.img`):
 ```
 Minimum libavb version:   1.0
 Header Block:             256 bytes
@@ -1509,15 +1591,27 @@ Evidence in the A07 LK dump (`lk1_audit.img`, 6,291,456 bytes):
       vbmeta struct's rollback index 1 is not recorded.
 
 This is [INFERRED] from the LK string, public MediaTek source, and the external
-Magisk v26.3 A075 oracle. It is not proven for the exact full-TWRP payload.
-Samsung's private LK wrapper may add a check that public code does not show;
-only a flash settles that.
+Magisk 26.3 A075 package posted by physwizz. It is not proven for the exact
+full-TWRP payload. Samsung's private LK wrapper may add a check that public
+code does not show; only a flash settles that.
 
-The external oracle: the real Magisk v26.3 A075 root package is a patched boot
-image plus a stock Samsung vbmeta with flags 3 and an invalid signature. It is
-confirmed working on A075F, and a Magisk-patched stock recovery with that
-vbmeta allowed a GSI flash via fastbootd. That proves the flags-3
-stock-patched recipe on this model, but not the full TWRP payload.
+The external oracle:
+  Source: XDA thread 4760263 by physwizz:
+  https://xdaforums.com/t/galaxy-a075-root-twrp-physwizz.4760263
+  Attachment: magisk_patched-26300_A075.tar (64 MB), described as a boot.img
+  plus a vbmeta.img for Magisk 26.3. No hash or test log is included in that
+  post, and this dossier does not independently verify it.
+
+  What it suggests: a stock-sized Magisk-patched boot image plus a flags-3
+  stock vbmeta was posted for the A075.
+
+  What it does not prove: that LK applies the same policy to an 80 MiB TWRP
+  recovery image with a rebuilt 3,717-entry ramdisk, 68.7 MB gzip payload,
+  214 modules, and different OS/patch metadata. The payload delta is large.
+  The Magisk package is an analogy, not a test of this image.
+
+  The earlier GSI/fastbootd report is also external and is not independently
+  reproduced here; treat it the same way.
 
 Why physwizz's community TWRP reportedly failed: its tar contains only
 recovery.img, no vbmeta. Stock flags 0 remain, so the test-key recovery is
@@ -1539,10 +1633,10 @@ Do not touch seccfg, lk1, preloader or fuses. The A075 plan writes only
 recovery and vbmeta.
 
 ==============================================================================
-11. WHY THE PRIMARY FLAGS-3 PACKAGE MIGHT BOOT
+11. WHY THE FLAGS-3 PACKAGE MIGHT BOOT
 ==============================================================================
 
-The primary package is `A075-twrp-vbmeta-magisk.tar`:
+The flags-3 package is `A075-twrp-vbmeta-magisk.tar`:
   recovery.img  80 MiB, SHA-256 f52db9...
   vbmeta.img    64 KiB, SHA-256 20d489...
   tar SHA-256   8e12f6...
@@ -1553,6 +1647,12 @@ descriptor still points at the stock recovery hash, and the Samsung signature
 is invalid. The bet is the LK path above: the bootloader reads the flag before
 it verifies the signature, and the auth bypass makes the descriptor mismatch
 non-fatal.
+
+Scope warning: vbmeta is the top-level trust anchor for the slot. Flags 3 is
+not recovery-scoped. If LK accepts it, normal Android boot also runs with
+verification and hashtree disabled, not just recovery. The exact verified-boot
+color, Knox and Play Integrity effects are unproven. Restore the stock vbmeta
+before returning to normal use, and never relock while flags 3 is installed.
 
 Falsifiable outcomes:
   1. LK honors the flag and the bypass: the stock kernel boots, TWRP starts.
@@ -1575,7 +1675,7 @@ Download mode as an unconditional guarantee, but it is available now.
 
 | Package | Contents | Signature | Recovery descriptor | Locked-bootloader use |
 |---|---|---|---|---|
-| `A075-twrp-vbmeta-magisk.tar` | TWRP recovery + stock vbmeta flags 3 | invalid Samsung | stock (45,888,016 / 11cfd2...) | Primary experiment; relies on the flag-before-signature bypass |
+| `A075-twrp-vbmeta-magisk.tar` | TWRP recovery + stock vbmeta flags 3 | invalid Samsung | stock (45,888,016 / 11cfd2...) | Experiment only; relies on the flag-before-signature bypass |
 | `A075-twrp-vbmeta.tar` | TWRP recovery + test-key vbmeta flags 2 | valid test key | stock (45,888,016 / 11cfd2...) | No: test key untrusted; only useful if unlocked/allow-error |
 | `A075-twrp.tar` | TWRP recovery only | n/a | stock vbmeta flags 0 remains | No: hash mismatch |
 | `A075-stock-recovery.tar` | stock recovery | Samsung | stock | Exact restore |
@@ -1622,7 +1722,8 @@ Results:
     earlier runs. No partition was written; Android recovered; stock partition
     hashes still matched. The panel-black observations in the earlier
     VERIFICATION.md sections are chroot handoff failures, not final build-10
-    render failures.
+    render failures. This is a limitation of the test harness: userspace
+    results are indicative, not a guarantee of cold-boot stability.
 
 Live state after the tests:
   flash.locked=1, verifiedbootstate=green, veritymode=enforcing,
@@ -1709,10 +1810,19 @@ Verification after boot:
   - MTP, fastbootd, Reboot -> Download mode.
   - Reboot to Android; confirm normal boot and the stock restore path.
 
-The shipped FLASHING.md describes Route B in detail and now includes the Route A
-note at the top. Do not update to One UI 8/9 or any firmware with a binary
-number greater than 1. That can permanently block downgrade and make this
-recovery unusable.
+Format Data warning (both routes):
+  - Format Data is a known A07 bootloop risk. Before doing it, confirm the PC
+    still has the stock tars and that Download mode can be entered.
+  - If TWRP bootloops after Format Data: force off, enter Download mode with
+    Vol Up + Vol Down + USB, then flash A075-stock-vbmeta.tar and
+    A075-stock-recovery.tar. Data is already lost; the goal is to restore boot.
+  - If Download mode is unavailable, stop and report the exact screen. Do not
+    attempt further blind flashes.
+
+The shipped FLASHING.md now has separate Route A and Route B procedures; Route B
+is the only supported path. Do not update to One UI 8/9 or any firmware with a
+binary number greater than 1. That can permanently block downgrade and make
+this recovery unusable.
 
 ==============================================================================
 16. RISK REGISTER AND OPEN QUESTIONS FOR THE REVIEWER
@@ -1730,16 +1840,32 @@ Risk register:
       the userspace render and touch, not the cold-boot panel sequence.
   R5  /data cannot be mounted without Format Data; FBE decryption unsupported.
       Known/intentional.
-  R6  Flags-3 vbmeta changes normal Android verified boot state. Medium.
-      Restore stock vbmeta after testing.
+  R6  Flags-3 vbmeta is the top-level trust anchor, so it changes the whole
+      slot's verification policy, not just recovery. If Android boots, it runs
+      with verification/hashtree disabled; the exact verified-boot color and
+      Knox/Play Integrity effects are unproven. Medium. Restore stock vbmeta
+      after testing and never relock while flags 3 is installed.
   R7  Rollback index: TWRP vbmeta rollback index is 1 vs stock 0; LK
       record_avb_version is skipped on the bypass path. Low on this path;
-      verify on the real device.
+      verify on the real device. The 2099-12-31 build date is boot-header
+      metadata, not the rollback index; it does not itself write a fuse.
   R8  Init imports optional fragments not present in the ramdisk. Low; standard
       TWRP tree behavior, but not separately exercised by chroot.
   R9  BoardConfig sets BOARD_AVB_RECOVERY_ROLLBACK_INDEX_LOCATION=1 but the
-      built vbmeta struct reports location 0. Low on the bypass path; worth
-      checking.
+      built recovery footer reports location 0. Root cause: AOSP's build passes
+      --rollback_index (the value) but not --rollback_index_location to
+      add_hash_footer; the location variable is used for a chain descriptor in
+      a rebuilt vbmeta, and this package uses the stock Samsung vbmeta.
+      Location 0 is expected for this image footer, not a build failure. The
+      stock top-level vbmeta uses a hash descriptor for recovery, not a chain
+      descriptor. Revisit if a future package uses chained vbmeta.
+  R10 Earlier chroot runs caused M4U faults and hardware-watchdog resets during
+      display takeover; the final build-10 run was clean, but the harness can
+      destabilize the live kernel. Userspace results are indicative, not a
+      cold-boot guarantee. No partition was written and stock hashes matched.
+  R11 Format Data has a known A07 bootloop risk. The recovery path assumes
+      Download mode still works and TWRP can be replaced by the stock tars.
+      Data is already lost. Added as a precondition warning in FLASHING.md.
 
 Open questions:
   Q1  Does Samsung's private LK call avb_user_verification_get() and pass
@@ -10421,8 +10547,9 @@ after TWRP starts through a duplicated DRM master fd and look for
 
 - Bootloader/AVB acceptance of a test-key-signed recovery image. That needs an
   actual Odin flash. Two packages cover it: `A075-twrp-vbmeta-magisk.tar`
-  (stock Samsung vbmeta, flags 3, the exact Magisk v26.3 A075 recipe) and the
-  fallback `A075-twrp-vbmeta.tar` (test-key vbmeta, flags 2).
+  (stock Samsung vbmeta, flags 3, the same recipe reported in the Magisk v26.3
+  A075 thread) and the fallback `A075-twrp-vbmeta.tar` (test-key vbmeta,
+  flags 2, unlocked bootloader only).
 - The real cold-boot handoff: ramdisk `init`, `ueventd` coldboot, module
   loading from `init.recovery.mt6789.rc`, partition scan and decryption.
 - MTP, USB mass storage, fastbootd and actual backup/restore I/O.
@@ -10590,19 +10717,30 @@ afterward, the bootloader stayed locked, and no partition was written.
 
 Two Odin tars are provided.
 
-`A075-twrp-vbmeta-magisk.tar` is the **recommended** first flash. It contains
-this recovery image plus the stock Samsung vbmeta with only the 32-bit AVB
-flags field changed from `0` to `3` (`HASHTREE_DISABLED |
-VERIFICATION_DISABLED`). The Samsung public key and all stock descriptors are
-retained; the signature is intentionally invalid because the header changed.
-This is the exact vbmeta recipe used by Magisk v26.3 on the A075, which is
-confirmed working on this model. `vbmeta_magisk.img` is the raw image.
+`A075-twrp-vbmeta-magisk.tar` is the flags-3 package. It is the experiment on
+Route A (locked bootloader) and the first flash on Route B (official unlock,
+the only supported route). It contains this recovery image plus the stock
+Samsung vbmeta with only the 32-bit AVB flags field changed from `0` to `3`
+(`HASHTREE_DISABLED | VERIFICATION_DISABLED`). The Samsung public key and all
+stock descriptors are retained; the signature is intentionally invalid because
+the header changed. This is the same vbmeta recipe reported in the XDA A075
+Magisk 26.3 thread, but that is a community report: it is not independently
+verified here and no package hash is available. `vbmeta_magisk.img` is the raw
+image.
 
-`A075-twrp-vbmeta.tar` is the fallback. It contains the same recovery image
-plus a stock-descriptor vbmeta re-signed with the AVB test key and flags 2
-(verification disabled, hashtree preserved). Its chain descriptors still point
-at the stock `prism`/`optics` keys. It is validly signed, but with a key the
-A075 bootloader has not seen.
+Because vbmeta is the top-level trust anchor, flags 3 changes the verification
+policy for the whole slot, not just recovery. If the bootloader accepts it,
+normal Android boot also runs with verification/hashtree disabled. The exact
+verified-boot color, Knox and Play Integrity effects are not proven until the
+flash. Restore the stock vbmeta before returning to normal use, and never
+relock while flags 3 is installed.
+
+`A075-twrp-vbmeta.tar` is the fallback on an **unlocked** bootloader only. It
+contains the same recovery image plus a stock-descriptor vbmeta re-signed with
+the AVB test key and flags 2 (verification disabled, hashtree preserved). Its
+chain descriptors still point at the stock `prism`/`optics` keys. It is validly
+signed, but with a key the A075 bootloader has not seen; on a locked bootloader
+it is not a boot path.
 
 ### Why the flags-3 image is expected to pass AVB
 
@@ -10616,18 +10754,20 @@ bootloader passes `AVB_SLOT_VERIFY_FLAGS_ALLOW_VERIFICATION_ERROR` to
 `avb_slot_verify()` and then forces the result to OK, so signature, descriptor
 and rollback-index errors are not fatal.
 
-The A075 community evidence matches this: Magisk v26.3's working A075 package
-is a patched `boot.img` plus a stock `vbmeta.img` with flags 3 and an invalid
-signature. The same recipe is used here for recovery. By contrast, the
-physwizz A075 TWRP release contains only `recovery.img`, no vbmeta, so it
-leaves the stock flags 0; the missing vbmeta alone is enough to explain the
-reported failure and is not evidence that a correctly packaged TWRP cannot
-boot.
+The A075 community evidence points the same way, but it is not a test of this
+payload: the Magisk 26.3 A075 package posted on XDA is reported to be a patched
+`boot.img` plus a stock `vbmeta.img` with flags 3 and an invalid signature. No
+hash or independent test log is available for that package. The same recipe is
+used here for recovery. By contrast, the physwizz A075 TWRP release contains
+only `recovery.img`, no vbmeta, so it leaves the stock flags 0; the missing
+vbmeta alone is enough to explain the reported failure and is not evidence that
+a correctly packaged TWRP cannot boot.
 
 What cannot be proven off-device is whether Samsung's private LK adds a check
-that the public MTK flow does not have. The Magisk result already exercises the
-same flags-3 path, so the remaining risk is small, but only a flash can settle
-it for this exact recovery payload.
+that the public MTK flow does not have. The Magisk report suggests the flags-3
+path works for a Magisk-patched stock boot image, but it does not exercise this
+80 MiB TWRP recovery payload, so the remaining risk is not quantified. Only a
+flash can settle it for this exact image.
 
 The recovery image's AVB footer carries rollback index 1, while stock carries
 0. This is not a one-way door on the bypass path: `avb_slot_verify()` only
@@ -10648,7 +10788,7 @@ f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-reco
 Both vbmeta tars are rebuilt locally from the same recovery image:
 
 ```
-8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, recommended
+8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, Route A experiment / Route B first flash
 a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07  A075-twrp-vbmeta.tar          flags 2, fallback
 20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b  vbmeta_magisk.img
 44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img
@@ -10669,26 +10809,34 @@ APPENDIX H. FLASHING.md
 ````
 # Galaxy A07 (SM-A075F) TWRP — Flashing Guide
 
-> **Two routes — choose one before flashing.**
+> **Read this first. Route B is the only supported route. Route A is an
+> optional, unproven experiment.**
 >
-> **Route A — no-unlock experiment (reversible):** leave the bootloader locked
-> and flash `A075-twrp-vbmeta-magisk.tar` (flags 3). It relies on the MediaTek
-> LK reading the verification-disabled bit before verifying the vbmeta
-> signature. It is not guaranteed. If TWRP does not boot, restore
-> `A075-stock-vbmeta.tar` then `A075-stock-recovery.tar`; do **not** try the
-> flags-2 or recovery-only tar on a locked bootloader — neither is a
-> locked-bootloader boot path.
+> | | Route A — no unlock | Route B — official unlock |
+> |---|---|---|
+> | Bootloader | stays locked | unlocked (irreversible) |
+> | Data | not wiped by an unlock | wiped by the unlock |
+> | Knox | may be detected; unproven | permanently tripped |
+> | Support | experiment, not supported | only Samsung-supported route |
+> | If it fails | restore stock vbmeta + recovery | flags-2, recovery-only, then stock |
 >
-> **Route B — supported route (irreversible unlock):** unlock the bootloader
-> officially first (wipes data, trips Knox), then flash the same flags-3 tar.
-> The rest of this guide describes Route B. For Route A, skip step 1 and stop
-> at the first failure instead of falling back to flags 2.
+> If you are not deliberately testing the LK flags-3 bypass, use **Route B**.
+> Route A exists only to test whether the locked bootloader accepts the
+> flags-3 stock-patched vbmeta. It is not a signature match and it is not
+> guaranteed.
 
 TWRP 11 built from source for **SM-A075F / A075FXXU1AYG6 / binary 1**, with the
 complete stock vendor_boot module set (214 modules, including the stock
 `chipone` + `touch_common` touch modules) packed into the recovery ramdisk.
 `init` loads `modules.load.recovery` in dependency order at first stage;
 `/load_modules.sh` runs later as a safety net and skips anything already loaded.
+
+> **Whole-device scope:** the flags-3 change is in the **top-level vbmeta**, not
+> in the recovery image. If the bootloader accepts it, the verification/
+> hashtree policy applies to the whole slot, including normal Android boot. The
+> exact verified-boot color, Knox and Play Integrity effects are not proven
+> until the flash. Restore the stock vbmeta before returning to normal use, and
+> never relock the bootloader while flags 3 is installed.
 
 > **Do not update the phone to One UI 8/9 or any firmware with a binary number
 > greater than 1.** This recovery is tied to the binary-1 bootloader. A newer
@@ -10700,11 +10848,11 @@ complete stock vendor_boot module set (214 modules, including the stock
 
 | File | Contents | When to use |
 |---|---|---|
-| `A075-twrp-vbmeta-magisk.tar` | `recovery.img` + stock Samsung `vbmeta.img` with AVB flags 3 | **Recommended first flash** — exact Magisk v26.3 A075 recipe; verification and hashtree disabled, Samsung key retained |
+| `A075-twrp-vbmeta-magisk.tar` | `recovery.img` + stock Samsung `vbmeta.img` with AVB flags 3 | Route A experiment; Route B first flash. Not a default configuration. |
 | `A075-twrp-vbmeta.tar` | `recovery.img` + test-key `vbmeta.img` with AVB flags 2 | **Route B fallback (unlocked only)** — valid test-key signature, stock descriptors and chain keys, hashtree preserved |
 | `A075-twrp.tar` | `recovery.img` only | **Route B last resort (unlocked only)** if both vbmeta tars are rejected |
 | `A075-twrp-recovery.img` | raw TWRP recovery image | TWRP "Install Image" or `dd` fallback |
-| `A075-stock-recovery.tar` | stock `recovery.img` | Emergency fallback |
+| `A075-stock-recovery.tar` | stock `recovery.img` | Restore stock recovery |
 | `A075-stock-recovery.img` | raw stock recovery image | Image-level restore or comparison |
 | `A075-stock-vbmeta.tar` | stock `vbmeta.img` | Restore stock verification before relocking / troubleshooting |
 | `A075-stock-vbmeta.img` | raw stock vbmeta image | Image-level restore or comparison |
@@ -10715,29 +10863,39 @@ complete stock vendor_boot module set (214 modules, including the stock
 
 All tars are Odin **AP**-slot packages. Keep the stock tars on the PC as well.
 
-**Why two vbmeta variants?** The flags-3 tar is the exact recipe Magisk v26.3
-uses on the A075: the stock Samsung vbmeta, with only the 32-bit flags field
-changed from 0 to 3. Its signature is therefore invalid, but the bootloader
-reads the verification-disabled bit before verifying and accepts it — this is
-confirmed working on the A075. The flags-2 tar is validly signed with the AVB
-test key and keeps the stock descriptors, but the A075 bootloader has not seen
-that key. It is a fallback only on an **unlocked** bootloader, where
-verification errors are allowed; it is not a locked-bootloader boot path. On
-Route A (locked), the fallback is the stock vbmeta and stock recovery, not
-flags 2.
+**Why two vbmeta variants?** The flags-3 tar is the stock Samsung vbmeta with
+only the 32-bit flags field changed from 0 to 3. Its signature is therefore
+invalid, but the bootloader may read the verification-disabled bit before
+verifying and accept it. That is the experiment; it is external community
+practice, not a proven result for this full TWRP image. The flags-2 tar is
+validly signed with the AVB test key and keeps the stock descriptors, but the
+A075 bootloader has not seen that key. It is a fallback only on an **unlocked**
+bootloader, where verification errors are allowed; it is not a
+locked-bootloader boot path. On Route A (locked), the fallback is the stock
+vbmeta and stock recovery, not flags 2.
 
-The current build scans out as **XRGB8888** instead of ARGB8888. This is the
-display fix validated on the live panel: the old ARGB buffer had alpha 0 in
-glyph interiors, which the MTK plane composited as transparency (outline-only,
-half-word text). XRGB ignores the alpha byte, so the image is identical to the
-clean TWRP screenshots. Only the recovery image changed; the stock kernels,
-dtb and vbmeta layout are the same.
+## What is proven and what is not
 
-Build 10 also restores seven stock modules that earlier ramdisks lacked,
-ships the full 214-module load list in dependency order, and fixes two fstab
-defects: a malformed `/# sdcard` entry and the `/product_image` flags. The
-kernel, DTB and recovery DTBO are still byte-identical to the stock recovery
-image.
+Proven without flashing:
+
+- The TWRP ramdisk and `libminuitwrp.so` run on the exact stock kernel.
+- The display fix (XRGB8888) was clean on the physical panel.
+- Touch, the Advanced page, the Product Image entry and the vibration fix were
+  exercised in the live chroot.
+- The 214 stock modules have matching vermagic and a dependency-ordered load
+  list; 0 load-order violations.
+- The image, tar, vbmeta and stock restore files match their recorded hashes.
+
+Not proven without flashing:
+
+- Whether Samsung's private LK accepts the flags-3 vbmeta for this payload.
+- Cold-boot first-stage init, module handoff and panel enable.
+- Format Data producing a mountable `/data` (FBE decryption is unsupported).
+- MTP, fastbootd and Download-mode entry from TWRP.
+
+The chroot harness itself caused M4U faults and hardware-watchdog resets in
+some earlier runs; the final build-10 run was clean, but userspace results are
+indicative, not a cold-boot guarantee.
 
 ### Checksums (SHA-256)
 
@@ -10759,7 +10917,7 @@ f52db9da55f8afc1aa4a8110c1651bc23d975e1db4a04f7728da976850667f41  A075-twrp-reco
 The two Odin vbmeta tars are rebuilt locally from the same recovery image:
 
 ```
-8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, recommended
+8e12f6f551753b949f9b64f4243718abfbffcbf3964c5f0da062782d714fb9ab  A075-twrp-vbmeta-magisk.tar   flags 3, Route A experiment / Route B first flash
 a34eb905a558a3a80eca4e88713cb08443f364e4d7d5df5dfbe2bf8b55dd0d07  A075-twrp-vbmeta.tar          flags 2, Route B fallback (unlocked only)
 20d489a9f8b9900ba2aa8312a2ddd0e868c73e6646327f4462094d1c7031ac1b  vbmeta_magisk.img
 44a84c802949c5132f8a02ed003a471c60442d21bcaef92f67b9ab62af66ffb2  vbmeta_disabled.img
@@ -10771,35 +10929,80 @@ The complete final-folder list is in `SHA256SUMS.txt`.
 
 ## Before you start
 
+Common:
+
 - Windows PC with **Odin3 v3.14.1 or newer**, run as administrator.
 - Samsung USB driver installed (or Odin already recognises the phone).
 - Original USB-C cable; battery above 50%.
 - **Back up everything.** Route B unlocks and wipes all user data, including
   files in `Download/`. Route A does not unlock, but still copy the tars to the
   PC first so a recovery is available if anything goes wrong.
-- **Route B:** enable **Developer options > OEM unlocking**. The toggle must be
-  visible and turned on before you power off.
-- **Route A:** do not enable or unlock OEM unlocking; keep the bootloader
-  locked.
+- Keep the whole `A075-TWRP-FINAL` folder on the PC. The phone's copy can be
+  wiped by an unlock or a data format.
 
-Warnings:
+Route B only:
 
-- **Route B:** unlocking permanently trips **Knox** (Samsung Pay, Secure Folder,
-  some banking/enterprise apps stop working). This cannot be undone. Route A
-  may also be detected by Knox/Play Integrity once a modified vbmeta is
-  installed; the exact effect is not proven until the flash.
-- **Route B:** unlocking also wipes data and removes the current KernelSU root.
-  TWRP does not need root; re-root after TWRP only if you still want it.
+- Enable **Developer options > OEM unlocking**. The toggle must be visible and
+  turned on before you power off.
+- Unlocking permanently trips **Knox** (Samsung Pay, Secure Folder, some
+  banking/enterprise apps stop working). This cannot be undone.
+
+Route A only:
+
+- Do not enable or unlock OEM unlocking; keep the bootloader locked.
+- Installing a modified vbmeta may still be detected by Knox/Play Integrity;
+  the exact effect is not proven until the flash.
+
+Warnings for both routes:
+
 - Do not relock the bootloader while TWRP or the patched vbmeta is installed.
 - Do not flash the TWRP image to the `boot` partition. It goes to `recovery`.
 - While the flags-3 vbmeta is installed, verification and dm-verity are disabled
-  by policy. The exact verified-boot color and Knox/Play Integrity effects are
-  not proven until the flash. Restore `A075-stock-vbmeta.tar` before relocking
-  or returning the phone to normal use.
+  by policy for the whole slot. The exact verified-boot color and Knox/Play
+  Integrity effects are not proven until the flash. Restore
+  `A075-stock-vbmeta.tar` before relocking or returning the phone to normal use.
+- Do not update to One UI 8/9 or any firmware with a binary number greater than
+  1. That can permanently block downgrade.
 
 ---
 
-## 1. Unlock the bootloader (Route B; skip entirely for Route A)
+## Route A — no-unlock experiment
+
+Use this only if you deliberately accept an unproven bootloader-policy test and
+want to keep the bootloader locked. It is reversible only if Download mode and
+the stock restore tars remain usable.
+
+1. Confirm the bootloader is locked. In Download mode the phone should show
+   `OEM LOCK: ON` (or the bootloader warning screen at every boot). Do not
+   enable OEM unlocking.
+2. Power off completely.
+3. Hold **Volume Up + Volume Down**, then plug in USB.
+4. At the warning screen, **short-press Volume Up** once to continue to
+   Download mode. (Do not long-press here.)
+5. Open Odin as administrator.
+6. In **Options**, untick **Auto Reboot**. Leave **F. Reset Time** at its
+   default.
+7. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`**. This flashes TWRP
+   together with the stock Samsung vbmeta patched to AVB flags 3.
+8. Wait until Odin says `Added!!`, then click **Start**.
+9. Wait for `PASS!`.
+10. Follow **Boot straight into TWRP** below.
+
+If Odin rejects the tar or TWRP does not boot:
+
+1. Stop. Do not try the flags-2 tar or the recovery-only tar on a locked
+   bootloader. The test key is untrusted and the stock recovery descriptor still
+   points at the stock image.
+2. Return to Download mode and flash `A075-stock-vbmeta.tar`, then
+   `A075-stock-recovery.tar` (Auto Reboot off, same options).
+3. Reboot and confirm Android boots normally. If Download mode is unavailable,
+   stop and report the exact screen; do not blind-flash anything else.
+
+---
+
+## Route B — official unlock (supported)
+
+This is the only Samsung-supported route. Unlocking wipes data and trips Knox.
 
 1. Power the phone off.
 2. Hold **Volume Up + Volume Down** and connect the USB cable to the PC.
@@ -10808,39 +11011,30 @@ Warnings:
    (the exact prompt varies; follow the on-screen instruction).
 4. The phone wipes data and reboots. Set it up again, reconnect Wi-Fi, and
    confirm in Developer options that OEM unlocking is on/greyed-out.
+5. Power off completely.
+6. Hold **Volume Up + Volume Down**, then plug in USB.
+7. At the warning screen, **short-press Volume Up** once to continue to
+   Download mode.
+8. Open Odin as administrator.
+9. In **Options**, untick **Auto Reboot**. Leave **F. Reset Time** at its
+   default.
+10. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`** (flags 3).
+11. Wait until Odin says `Added!!`, then click **Start**.
+12. Wait for `PASS!`.
+13. Follow **Boot straight into TWRP** below.
 
-To check: in Download mode the phone should say `OEM LOCK: OFF` (or the
-bootloader warning is shown at every boot).
+If Odin rejects the vbmeta entry, or TWRP does not boot on the unlocked
+bootloader:
 
-## 2. Enter Download mode
+1. Try `A075-twrp-vbmeta.tar` (flags 2, test-key signed), then
+   `A075-twrp.tar` (recovery only).
+2. If all three fail, stop and report the exact screen/Odin message.
+3. Restore `A075-stock-vbmeta.tar` and `A075-stock-recovery.tar` before
+   relocking or returning to normal use.
 
-1. Power off completely.
-2. Hold **Volume Up + Volume Down**, then plug in USB.
-3. At the warning screen, **short-press Volume Up** once to continue to
-   Download mode. (Do not long-press here.)
+---
 
-## 3. Flash TWRP with Odin
-
-1. Open Odin as administrator.
-2. In **Options**, untick **Auto Reboot** (so the phone stays in Download mode
-   after flashing). Leave **F. Reset Time** ticked.
-3. Click **AP**, select **`A075-twrp-vbmeta-magisk.tar`** (recommended). This
-   flashes TWRP together with the stock Samsung vbmeta patched to AVB flags 3
-   (verification and hashtree disabled). It is the exact vbmeta recipe Magisk
-   v26.3 uses on the A075. The vbmeta signature is intentionally invalid after
-   the one-byte flag change; that is expected.
-4. Wait until Odin says `Added!!`, then click **Start**.
-5. Wait for `PASS!`. If Odin rejects the `vbmeta` entry, or the phone refuses
-   to boot TWRP:
-   - **Route B (unlocked):** try `A075-twrp-vbmeta.tar` (flags 2, test-key
-     signed), then `A075-twrp.tar` alone. If all three fail, stop and report
-     the exact screen/Odin message.
-   - **Route A (locked):** stop. Restore `A075-stock-vbmeta.tar` then
-     `A075-stock-recovery.tar`. Do not flash flags 2 or the recovery-only tar
-     on a locked bootloader; the test key is untrusted and the stock recovery
-     descriptor still points at the stock image.
-
-## 4. Boot straight into TWRP
+## Boot straight into TWRP (both routes)
 
 1. Disconnect USB.
 2. Force the phone off if it is still on: hold **Power + Volume Down** for
@@ -10851,19 +11045,22 @@ bootloader warning is shown at every boot).
    units that restores the stock recovery.
 
 If TWRP does not appear and the phone boots Android instead, repeat step 3.
-If the flags-3 tar does not boot:
-- **Route B (unlocked):** flash `A075-twrp-vbmeta.tar` and repeat.
-- **Route A (locked):** restore the stock vbmeta and stock recovery; do not
-  flash flags 2 or the recovery-only tar on a locked bootloader.
+On Route A, do not fall back to flags 2; restore the stock tars instead.
 
-If neither vbmeta tar boots on an unlocked bootloader, stop and report the exact
-screen/Odin message instead of trying other images.
-
-## 5. First TWRP setup
+## First TWRP setup
 
 1. If TWRP asks about keeping the system read-only, allow modifications.
 2. From the main menu choose **Reboot > Recovery** once. This makes TWRP the
    active recovery and is important on Samsung MTK devices.
+
+> **Before Format Data — known A07 bootloop risk.** Format Data is a known
+> quirk on this device. Confirm the PC still has `A075-stock-vbmeta.tar` and
+> `A075-stock-recovery.tar`, and that Download mode can be entered. If TWRP
+> bootloops after Format Data, force off, enter Download mode, flash the stock
+> vbmeta and stock recovery, and reboot. Data is already lost; the goal is to
+> restore bootability. If Download mode is unavailable, stop and report the
+> exact screen.
+
 3. **Wipe > Format Data**, type `yes`, confirm. This removes the stock
    encryption so `/data` is usable.
 4. **Advanced > Terminal**, type:
@@ -10878,19 +11075,16 @@ screen/Odin message instead of trying other images.
 6. Test the display and touch. Open **Mount**, tap around, and check that
    `/data` shows a real size (not 0 MB).
 
-> Formatting data may leave some A07 units in a bootloop (a known note from
-> the device-tree author). If that happens, boot TWRP again and restore the
-> stock recovery tar, or install a GSI before formatting.
+## Restore stock recovery and vbmeta
 
-## 6. Restore stock recovery (fallback)
+Flash `A075-stock-vbmeta.tar`, then `A075-stock-recovery.tar`, in Odin's AP
+slot exactly like TWRP, with Auto Reboot off. Reboot. The stock vbmeta restores
+the stock verification policy and matches the stock recovery. Do this before
+relocking the bootloader.
 
-Flash `A075-stock-recovery.tar` in Odin's AP slot exactly like TWRP, then
-reboot. If you flashed either vbmeta tar and want stock verification back,
-flash `A075-stock-vbmeta.tar` the same way **before** relocking the bootloader.
-Restoring the stock vbmeta returns the stock verification policy. The exact
-verified-boot color/state while flags 3 is installed is not proven until the
-flash; do not assume it stays green, and do not relock while flags 3 is
-installed.
+The exact verified-boot color/state while flags 3 is installed is not proven
+until the flash; do not assume it stays green, and do not relock while flags 3
+is installed.
 
 ---
 
@@ -10898,18 +11092,18 @@ installed.
 
 **Odin: `SECURE CHECK FAIL: recovery` / `only official released binaries`**
 The bootloader is still locked, or OEM unlocking was not applied. For Route B,
-unlock it first (step 1); unlocking wipes data. For Route A, stop here: the
-locked bootloader rejected the package. Restore the stock vbmeta and stock
-recovery; do not unlock unless you accept the Route B consequences.
+unlock it first; unlocking wipes data. For Route A, stop here: the locked
+bootloader rejected the package. Restore the stock vbmeta and stock recovery;
+do not unlock unless you accept the Route B consequences.
 
 **Odin fails on `vbmeta`**
-Try the other vbmeta tar first. If both fail, use the recovery-only tar. If
-that also fails, stop and report the exact Odin message before trying anything
-else.
+- **Route B (unlocked):** try the flags-2 tar first. If both fail, use the
+  recovery-only tar. If that also fails, stop and report the exact message.
+- **Route A (locked):** stop and restore the stock vbmeta/recovery. Do not
+  flash flags-2 or recovery-only while locked.
 
 **TWRP does not boot after the flags-3 tar**
-The flags-3 image is the community-proven A075 recipe, but this unit may
-enforce an extra Samsung check.
+The flags-3 image is an unproven A075 experiment, not a supported result.
 - **Route B (unlocked):** flash `A075-twrp-vbmeta.tar` (flags 2) and repeat.
 - **Route A (locked):** restore `A075-stock-vbmeta.tar` then
   `A075-stock-recovery.tar`; do not try flags 2 or the recovery-only tar on a
@@ -10941,8 +11135,9 @@ Send the output so the module order/dependencies can be fixed.
 Run **Wipe > Format Data** (not just Wipe > Data), then reboot recovery.
 
 **Phone bootloops after Format Data**
-Boot TWRP and flash the stock recovery tar, or install a GSI before formatting
-data. This is a known A07 quirk, not necessarily a TWRP bug.
+Boot to Download mode and flash the stock vbmeta and stock recovery tars. Data
+is already lost. If Download mode is unavailable, stop and report the exact
+screen; do not blind-flash.
 
 **Need to get back to Android after testing**
 Reboot > System. If Android was encrypted and data was formatted, it will
